@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f766e">
+  <title>GEBA</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- ÉCRAN DE CONNEXION / INSCRIPTION -->
+  <main id="auth" class="auth" hidden>
+    <div class="auth-card">
+      <h1 class="logo">GEBA</h1>
+      <p class="muted">Connectez-vous au monde.</p>
+      <p class="demo">Version de démonstration : n'utilisez pas un vrai mot de passe.</p>
+
+      <div class="tabs">
+        <button type="button" id="tab-login" class="active">Connexion</button>
+        <button type="button" id="tab-signup">Inscription</button>
+      </div>
+
+      <form id="auth-form">
+        <input id="auth-name" type="text" placeholder="Nom complet" autocomplete="name" maxlength="50" hidden>
+        <input id="auth-email" type="email" placeholder="Adresse e-mail" autocomplete="email" required>
+        <input id="auth-password" type="password" placeholder="Mot de passe (6 caractères min.)" minlength="6" required>
+        <p id="auth-error" class="error" role="alert"></p>
+        <button id="auth-submit" class="btn" type="submit">Se connecter</button>
+      </form>
+    </div>
+  </main>
+
+  <!-- APPLICATION -->
+  <div id="app" hidden>
+    <header class="topbar">
+      <span class="logo">GEBA</span>
+    </header>
+
+    <nav class="nav">
+      <button data-view="home"><span>🏠</span>Accueil</button>
+      <button data-view="search"><span>🔍</span>Recherche</button>
+      <button data-view="messages"><span>💬</span>Messages</button>
+      <button data-view="notifications"><span>🔔</span>Alertes<em id="badge" hidden></em></button>
+      <button data-view="profile"><span>👤</span>Profil</button>
+    </nav>
+
+    <main class="content">
+
+      <!-- Accueil -->
+      <section id="view-home" class="view">
+        <form id="post-form" class="card">
+          <textarea id="post-text" rows="3" maxlength="1000" placeholder="Quoi de neuf ?"></textarea>
+          <img id="post-preview" class="post-img" alt="Aperçu de la photo" hidden>
+          <div class="row between">
+            <label class="btn light">📷 Photo
+              <input id="post-photo" type="file" accept="image/*" hidden>
+            </label>
+            <button class="btn" type="submit">Publier</button>
+          </div>
+        </form>
+        <div id="feed"></div>
+      </section>
+
+      <!-- Recherche -->
+      <section id="view-search" class="view" hidden>
+        <h2>Rechercher</h2>
+        <input id="search-input" type="search" placeholder="Nom ou pays…">
+        <div id="search-results"></div>
+      </section>
+
+      <!-- Messages -->
+      <section id="view-messages" class="view" hidden>
+        <h2>Messages</h2>
+        <div id="contacts"></div>
+        <div id="chat" class="card" hidden>
+          <div class="row">
+            <button type="button" id="chat-back" class="btn light">←</button>
+            <strong id="chat-name"></strong>
+          </div>
+          <div id="chat-messages" class="chat-messages"></div>
+          <form id="chat-form" class="row">
+            <input id="chat-input" type="text" placeholder="Votre message…" maxlength="500" autocomplete="off">
+            <button class="btn" type="submit">Envoyer</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- Notifications -->
+      <section id="view-notifications" class="view" hidden>
+        <h2>Notifications</h2>
+        <div id="notifications"></div>
+      </section>
+
+      <!-- Profil -->
+      <section id="view-profile" class="view" hidden>
+        <div class="card center">
+          <div id="profile-avatar"></div>
+          <h2 id="profile-title"></h2>
+          <p id="profile-email" class="muted"></p>
+          <label class="btn light">Changer la photo
+            <input id="profile-photo" type="file" accept="image/*" hidden>
+          </label>
+        </div>
+
+        <form id="profile-form" class="card">
+          <label for="profile-name">Nom</label>
+          <input id="profile-name" type="text" maxlength="50" required>
+          <label for="profile-country">Pays</label>
+          <input id="profile-country" type="text" maxlength="50">
+          <label for="profile-bio">Biographie</label>
+          <textarea id="profile-bio" rows="3" maxlength="200"></textarea>
+          <button class="btn" type="submit">Enregistrer</button>
+        </form>
+
+        <button type="button" id="logout" class="btn danger">Se déconnecter</button>
+        <h3>Mes publications</h3>
+        <div id="my-posts"></div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <script src="app.js"></script>
+</body>
+  </html>
