@@ -72,4 +72,76 @@ newGroup.onsubmit = (event) => {
   const name = newName.value.trim();
   const about = newAbout.value.trim();
   if (!name || !about) return toast("Remplissez les deux cases.");
-  const group = { id: "g" + Date.now(), name, about, joined:
+  const group = { id: "g" + Date.now(), name, about, joined: true, posts: [] };
+  groups().unshift(group);
+  save();
+  newGroup.reset();
+  openGroup(group);
+};
+
+const groupCards = el("div");
+groupList.append(el("h2", "", "Groupes"), groupCards, newGroup);
+
+function drawGroups() {
+  const q = $("search-input").value.trim().toLowerCase();
+  const cards = groups()
+    .filter((g) => (g.name + " " + g.about).toLowerCase().includes(q))
+    .map((g) => {
+      const card = el("div", "card");
+      card.append(el("strong", "", "👥 " + g.name), el("div", "muted", g.about));
+      card.append(g.joined
+        ? groupButton("Ouvrir le groupe", "btn", () => openGroup(g))
+        : groupButton("Rejoindre", "btn", () => {
+            g.joined = true;
+            notify("Vous avez rejoint le groupe " + g.name + ".");
+            openGroup(g);
+          }));
+      return card;
+    });
+  groupCards.replaceChildren(...(cards.length ? cards : [el("p", "muted", "Aucun groupe trouvé.")]));
+}
+
+function openGroup(group) {
+  show("group");
+  const back = groupButton("← Retour", "btn light", () => {
+    show("search");
+  });
+
+  const form = el("form", "card");
+  const text = groupInput("Écrire dans le groupe…", 500);
+  form.append(text, el("button", "btn", "Publier"));
+  form.onsubmit = (event) => {
+    event.preventDefault();
+    const value = text.value.trim();
+    if (!value) return;
+    group.posts.unshift({ name: data.user.name, text: value });
+    save();
+    openGroup(group);
+  };
+
+  const posts = group.posts.map((p) => {
+    const card = el("div", "card");
+    card.append(el("strong", "", p.name), el("p", "post-text", p.text));
+    return card;
+  });
+
+  const leave = groupButton("Quitter le groupe", "btn light", () => {
+    if (!confirm("Quitter ce groupe ?")) return;
+    group.joined = false;
+    save();
+    show("search");
+  });
+
+  groupView.replaceChildren(back, el("h2", "", group.name), el("p", "muted", group.about), form,
+    ...(posts.length ? posts : [el("p", "muted", "Aucune publication.")]), leave);
+}
+
+const baseSearch = renderSearch;
+renderSearch = function () {
+  baseSearch();
+  drawGroups();
+};
+$("search-input").oninput = renderSearch;
+
+// Actualise l'accueil si app.js l'a déjà affiché
+if (data.loggedIn && data.user) renderFeed();
