@@ -9,6 +9,8 @@ const db = getFirestore(getApp());
 let members = [];
 let requests = [];
 let message = "Chargement…";
+let invitingId = null; // membre à qui j'écris une invitation
+let inviteDraft = "";  // texte en cours d'écriture
 
 const box = el("div");
 $("search-input").after(box);
@@ -59,18 +61,60 @@ function memberCard(m) {
   actions.style.flexWrap = "wrap";
   const remove = () => deleteDoc(doc(db, "requests", r.id));
 
-  if (!r) {
-    actions.append(actionButton("➕ Ajouter", "btn", () =>
-      setDoc(doc(db, "requests", me + "_" + m.id), { from: me, to: m.id, status: "pending" })));
+  if (!r && invitingId === m.id) {
+    // Zone d'invitation : message facultatif joint à la demande
+    const note = el("textarea");
+    note.rows = 3;
+    note.maxLength = 150;
+    note.placeholder = "Message d'invitation (facultatif, 150 caractères max.)";
+    note.setAttribute("aria-label", "Message d'invitation");
+    note.value = inviteDraft;
+    note.oninput = () => { inviteDraft = note.value; };
+    const send = el("button", "btn", "Envoyer la demande");
+    send.type = "button";
+    send.onclick = () => {
+      send.disabled = true;
+      const text = note.value.trim().slice(0, 150);
+      invitingId = null;
+      inviteDraft = "";
+      const request = { from: me, to: m.id, status: "pending" };
+      if (text) request.message = text;
+      act(() => setDoc(doc(db, "requests", me + "_" + m.id), request));
+    };
+    const cancel = el("button", "btn light", "Annuler");
+    cancel.type = "button";
+    cancel.onclick = () => { invitingId = null; inviteDraft = ""; draw(); };
+    const invite = el("div");
+    invite.style.cssText = "width:100%";
+    note.style.cssText = "width:100%;margin-bottom:10px";
+    const buttons = el("div", "row");
+    buttons.append(send, cancel);
+    invite.append(note, buttons);
+    actions.append(invite);
+  } else if (!r) {
+    const add = el("button", "btn", "➕ Ajouter");
+    add.type = "button";
+    add.onclick = () => { invitingId = m.id; inviteDraft = ""; draw(); };
+    actions.append(add);
   } else if (r.status === "accepted") {
     actions.append(el("span", "grow", "✅ Ami"), actionButton("Retirer", "btn light", remove));
   } else if (r.to === me) {
+    if (r.message) {
+      const note = el("div", "muted", "💬 « " + r.message + " »");
+      note.style.cssText = "width:100%;margin-bottom:8px";
+      actions.append(note);
+    }
     actions.append(
       el("span", "grow", "Vous a envoyé une demande"),
       actionButton("Accepter", "btn", () => updateDoc(doc(db, "requests", r.id), { status: "accepted" })),
       actionButton("Refuser", "btn light", remove)
     );
   } else {
+    if (r.message) {
+      const note = el("div", "muted", "Votre message : « " + r.message + " »");
+      note.style.cssText = "width:100%;margin-bottom:8px";
+      actions.append(note);
+    }
     actions.append(el("span", "grow", "Demande envoyée"), actionButton("Annuler", "btn light", remove));
   }
   card.append(head, actions);
@@ -134,6 +178,8 @@ $("profile-form").addEventListener("submit", () => publish().catch(() => {}));
 onAuthStateChanged(auth, (user) => {
   members = [];
   requests = [];
+  invitingId = null;
+  inviteDraft = "";
   box.replaceChildren();
   if (!user) return;
   setTimeout(async () => {
