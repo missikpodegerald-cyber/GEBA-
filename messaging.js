@@ -28,6 +28,10 @@ let openUid = null;
 let openLimit = PAGE;
 let opening = 0;           // pour ignorer les anciennes réponses
 let session = 0;           // change à chaque connexion / déconnexion
+let myVisible = true;      // mes amis voient-ils mon activité ?
+const presence = new Map();// uid -> dernière activité (ms)
+let presenceTimer = null;
+let beatAt = 0;
 
 // ---------- Outils ----------
 const chatIdOf = (a, b) => [a, b].sort().join("_");
@@ -57,8 +61,9 @@ async function nameOf(uid) {
 
 function unreadCount() {
   let n = 0;
+  const ids = new Set(friends.map((f) => f.uid));
   chats.forEach((c) => {
-    if (c.lastFrom && c.lastFrom !== me && ms(c.lastAt) > (ms(c.seen && c.seen[me]) || 0)) n++;
+    if (ids.has(c.other) && c.lastFrom && c.lastFrom !== me && ms(c.lastAt) > (ms(c.seen && c.seen[me]) || 0)) n++;
   });
   return n;
 }
@@ -73,6 +78,98 @@ function updateBadge() {
   badge.textContent = n;
   badge.hidden = n === 0;
 }
+
+// ---------- Activité des amis ----------
+function presenceInfo(uid) {
+  const last = presence.get(uid);
+  if (!last) return null;
+  const diff = Date.now() - last;
+  if (diff < 4 * 60000) return { text: "● En ligne", online: true };
+  const d = new Date(last);
+  const mins = Math.max(1, Math.round(diff / 60000));
+  if (mins < 60) return { text: "Vu il y a " + mins + " min" };
+  if (d.toDateString() === new Date().toDateString()) {
+    return { text: "Vu aujourd'hui à " + d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) };
+  }
+  const day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const days = Math.round((day(new Date()) - day(d)) / 86400000);
+  return { text: days <= 1 ? "Vu hier" : "Vu il y a " + days + " j" };
+}
+
+function statusNode(uid) {
+  const info = presenceInfo(uid);
+  if (!info) return null;
+  const node = el("div", "muted", info.text);
+  node.style.fontSize = ".8rem";
+  if (info.online) node.style.cssText += ";color:#16a34a;font-weight:700";
+  return node;
+}
+
+// J'enregistre « actif maintenant » (au plus toutes les 3 minutes)
+async function beat(force) {
+  if (!ready || !me) return;
+  if (!force && Date.now() - beatAt < 60000) return;
+  beatAt = Date.now();
+  try {
+    await fs.setDoc(fs.doc(db, "presence", me), { lastActive: fs.serverTimestamp(), visible: myVisible });
+  } catch (error) {
+    console.warn("Activité :", error.code || error.message);
+  }
+}
+
+// Lit l'activité de mes amis (refusé par les règles si l'ami masque son activité)
+async function loadPresence(uids) {
+  const mine = session;
+  await Promise.all(uids.map(async (uid) => {
+    try {
+      const snap = await fs.getDoc(fs.doc(db, "presence", uid));
+      if (mine !== session) return;
+      const t = snap.exists() ? ms(snap.data({ serverTimestamps: "estimate" }).lastActive) : 0;
+      if (t) presence.set(uid, t);
+      else presence.delete(uid);
+    } catch (error) {
+      presence.delete(uid);
+    }
+  }));
+}
+
+async function refreshPresence() {
+  if (!ready || !me || document.visibilityState !== "visible") return;
+  if ($("view-messages").hidden) return;
+  const uids = openUid ? [openUid] : friends.slice(0, 30).map((f) => f.uid);
+  await loadPresence(uids);
+  if (openUid) paintStatus();
+  else if (!$("view-messages").hidden) drawList();
+}
+
+async function startPresence() {
+  const mine = session;
+  try {
+    const own = await fs.getDoc(fs.doc(db, "presence", me));
+    if (own.exists()) myVisible = own.data().visible !== false;
+  } catch (error) {
+    console.warn("Activité :", error.code || error.message);
+  }
+  if (mine !== session) return;
+  beat(true);
+  clearInterval(presenceTimer);
+  presenceTimer = setInterval(() => {
+    if (document.visibilityState !== "visible") return;
+    if (Date.now() - beatAt >= 170000) beat(true);
+    refreshPresence();
+  }, 90000);
+}
+
+async function setVisible(value) {
+  myVisible = value;
+  await beat(true);
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState !== "visible") return;
+  beat(false);
+  refreshPresence();
+});
 
 // ---------- Démarrage (SDK complet + écoute des conversations) ----------
 async function start() {
@@ -103,7 +200,10 @@ async function start() {
       },
       (error) => console.warn("Conversations :", error.code || error.message)
     );
-    if (mine === session) ready = true;
+    if (mine === session) {
+      ready = true;
+      startPresence();
+    }
   })();
   try {
     await starting;
@@ -118,11 +218,12 @@ async function loadFriends(force) {
   const mine = session;
   const lists = await Promise.all(["from", "to"].map((side) =>
     fs.getDocs(fs.query(fs.collection(db, "requests"), fs.where(side, "==", me)))));
-  const ids = lists.flatMap((l) => l.docs)
+  const relations = new Map();
+  lists.flatMap((l) => l.docs)
     .filter((d) => d.data().status === "accepted")
-    .map((d) => (d.data().from === me ? d.data().to : d.data().from));
+    .forEach((d) => relations.set(d.data().from === me ? d.data().to : d.data().from, d.id));
   const found = [];
-  for (const uid of [...new Set(ids)]) found.push({ uid, name: await nameOf(uid) });
+  for (const [uid, requestId] of relations) found.push({ uid, requestId, name: await nameOf(uid) });
   if (mine !== session) return;
   friends = found;
   friendsAt = Date.now();
@@ -131,7 +232,25 @@ async function loadFriends(force) {
 // ---------- Liste des conversations ----------
 function drawList() {
   const items = [];
-  const withChat = [...chats.values()].sort((a, b) => ms(b.lastAt) - ms(a.lastAt));
+
+  // Confidentialité : mes amis voient-ils mon activité ?
+  const toggle = el("label", "muted");
+  toggle.style.cssText = "display:flex;gap:8px;align-items:center;margin-bottom:12px";
+  const check = el("input");
+  check.type = "checkbox";
+  check.checked = myVisible;
+  check.style.cssText = "width:auto;margin:0";
+  check.onchange = () => {
+    setVisible(check.checked);
+    toast(check.checked ? "Vos amis voient votre activité." : "Vos amis ne voient plus votre activité.");
+  };
+  toggle.append(check, "Afficher mon activité à mes amis");
+  items.push(toggle);
+
+  const friendIds = new Set(friends.map((f) => f.uid));
+  const withChat = [...chats.values()]
+    .filter((c) => friendIds.has(c.other))
+    .sort((a, b) => ms(b.lastAt) - ms(a.lastAt));
   const talked = new Set(withChat.map((c) => c.other));
 
   withChat.forEach((c) => {
@@ -144,7 +263,8 @@ function drawList() {
     if (unread) last.style.fontWeight = "700";
     last.style.cssText += ";white-space:nowrap;overflow:hidden;text-overflow:ellipsis";
     info.style.minWidth = "0";
-    info.append(title, last);
+    const status = statusNode(c.other);
+    info.append(title, ...(status ? [status] : []), last);
     const when = el("div", "muted", timeLabel(c.lastAt));
     item.append(avatar({ name: names.get(c.other) || "Membre" }), info, when);
     item.onclick = () => openConversation(c.other);
@@ -158,7 +278,8 @@ function drawList() {
       const item = el("button", "card row item");
       item.type = "button";
       const info = el("div", "grow");
-      info.append(el("strong", "", f.name), el("div", "muted", "Écrire à cet ami"));
+      const status = statusNode(f.uid);
+      info.append(el("strong", "", f.name), ...(status ? [status] : []), el("div", "muted", "Écrire à cet ami"));
       item.append(avatar({ name: f.name }), info);
       item.onclick = () => openConversation(f.uid);
       items.push(item);
@@ -179,6 +300,44 @@ function drawList() {
 }
 
 // ---------- Conversation ouverte ----------
+const headerRow = $("chat-name").parentElement; // la ligne : ← nom ... Retirer
+const statusEl = el("div", "muted");
+statusEl.style.cssText = "font-size:.8rem;white-space:nowrap";
+const who = el("div", "grow");
+who.style.cssText = "min-width:0;flex:1 1 0";
+headerRow.style.flexWrap = "nowrap";
+$("chat-name").before(who);
+$("chat-name").style.cssText += ";display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis";
+who.append($("chat-name"), statusEl);
+
+function paintStatus() {
+  const info = openUid ? presenceInfo(openUid) : null;
+  statusEl.textContent = info ? info.text : "";
+  statusEl.style.color = info && info.online ? "#16a34a" : "";
+  statusEl.style.fontWeight = info && info.online ? "700" : "";
+}
+
+const unfriendButton = el("button", "btn light", "Retirer");
+unfriendButton.type = "button";
+unfriendButton.style.cssText = "margin-left:auto;white-space:nowrap;padding:10px 12px";
+unfriendButton.setAttribute("aria-label", "Retirer cet ami");
+headerRow.append(unfriendButton);
+unfriendButton.onclick = async () => {
+  const friend = friends.find((f) => f.uid === openUid);
+  if (!friend) return;
+  if (!confirm("Retirer " + friend.name + " de vos amis ? L'historique de vos messages est conservé, mais vous ne pourrez plus le lire ni écrire tant que vous n'êtes pas de nouveau amis.")) return;
+  try {
+    await fs.deleteDoc(fs.doc(db, "requests", friend.requestId));
+    presence.delete(friend.uid);
+    toast(friend.name + " a été retiré de vos amis.");
+    friendsAt = 0;
+    await loadFriends(true);
+    closeChat();
+  } catch (error) {
+    toast("Action impossible : " + (error.code || error.message));
+  }
+};
+
 function stopMessages() {
   if (unsubMessages) unsubMessages();
   unsubMessages = null;
@@ -276,9 +435,11 @@ async function openConversation(uid) {
   $("contacts").hidden = true;
   $("chat").hidden = false;
   $("chat-name").textContent = await nameOf(uid);
+  paintStatus();
   $("chat-messages").replaceChildren(el("p", "muted", "Chargement…"));
   $("chat-input").maxLength = MAX_TEXT;
   listenMessages();
+  refreshPresence();
   $("chat-input").focus();
 }
 
@@ -293,12 +454,14 @@ function closeChat() {
   if (!ready) {
     $("contacts").replaceChildren(el("p", "muted", "Chargement de la messagerie…"));
     start()
-      .then(() => drawList())
+      .then(() => { drawList(); return refreshPresence(); })
       .catch((error) => $("contacts").replaceChildren(el("p", "muted", "Messagerie indisponible : " + (error.code || error.message))));
     return;
   }
   drawList();
-  loadFriends(false).then(() => { if (!openUid) drawList(); }).catch(() => {});
+  loadFriends(false)
+    .then(() => { if (!openUid) drawList(); return refreshPresence(); })
+    .catch(() => {});
 }
 renderContacts = () => closeChat();
 
@@ -362,10 +525,12 @@ photoInput.hidden = true;
 const photoButton = el("button", "btn light", "📷");
 photoButton.type = "button";
 photoButton.setAttribute("aria-label", "Envoyer une photo");
+photoButton.style.cssText = "padding:10px;min-width:0;flex:none";
 photoButton.onclick = () => photoInput.click();
 const micButton = el("button", "btn light", "🎤");
 micButton.type = "button";
 micButton.setAttribute("aria-label", "Enregistrer un message vocal");
+micButton.style.cssText = "padding:10px;min-width:0;flex:none";
 $("chat-form").prepend(photoButton, micButton);
 $("chat-form").append(photoInput);
 
@@ -583,6 +748,11 @@ onAuthStateChanged(auth, (user) => {
   friends = [];
   friendsAt = 0;
   marked.clear();
+  clearInterval(presenceTimer);
+  presenceTimer = null;
+  presence.clear();
+  myVisible = true;
+  beatAt = 0;
   ready = false;
   starting = null;
   openUid = null;
