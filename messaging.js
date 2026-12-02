@@ -380,7 +380,11 @@ function drawMessages(snap) {
       audio.style.cssText = "width:210px;max-width:100%";
       bubble.append(audio, el("div", "", "🎤 " + (m.audioSec || "") + " s"));
     }
-    if (m.text) bubble.append(el("div", "", m.text));
+    if (m.text) {
+      const body = el("div", "", m.text);
+      body.style.cssText = "white-space:pre-wrap;overflow-wrap:anywhere";
+      bubble.append(body);
+    }
     const time = el("div", "", timeLabel(m.createdAt));
     time.style.cssText = "font-size:.7rem;opacity:.7;text-align:right";
     bubble.append(time);
@@ -509,10 +513,44 @@ $("chat-form").onsubmit = async (event) => {
   if (!text) return;
   const submit = $("chat-form").querySelector('button[type="submit"], button:not([type])');
   if (submit) submit.disabled = true;
-  if (await sendMessage({ text })) $("chat-input").value = "";
+  if (await sendMessage({ text })) {
+    $("chat-input").value = "";
+    $("chat-input").dispatchEvent(new Event("input"));
+  }
   if (submit) submit.disabled = false;
   $("chat-input").focus();
 };
+
+// Champ de message : grandit avec le texte (jusqu'à 5 lignes) pour tout relire
+{
+  const old = $("chat-input");
+  const input = document.createElement("textarea");
+  input.id = "chat-input";
+  input.rows = 1;
+  input.placeholder = old.placeholder;
+  input.maxLength = MAX_TEXT;
+  input.autocomplete = "off";
+  input.setAttribute("autocapitalize", "sentences");
+  input.style.cssText = "margin:0;flex:1;min-width:0;resize:none;overflow-y:auto;line-height:1.35;max-height:130px;font:inherit";
+  old.replaceWith(input);
+  $("chat-form").style.alignItems = "flex-end";
+  const send = $("chat-form").querySelector('button[type="submit"], button:not([type])');
+  send.textContent = "➤";
+  send.setAttribute("aria-label", "Envoyer");
+  send.style.cssText += ";padding:10px 14px;min-width:0;flex:none";
+  const grow = () => {
+    input.style.height = "auto";
+    input.style.height = Math.min(input.scrollHeight + 2, 130) + "px";
+  };
+  input.addEventListener("input", grow);
+  // Ordinateur : Entrée envoie, Maj+Entrée = nouvelle ligne. Téléphone : Entrée = nouvelle ligne.
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && !event.shiftKey && window.matchMedia("(pointer:fine)").matches) {
+      event.preventDefault();
+      $("chat-form").requestSubmit();
+    }
+  });
+}
 
 // ---------- Zone de brouillon (photo ou vocal avant envoi) ----------
 const panel = el("div", "card");
@@ -531,7 +569,8 @@ const micButton = el("button", "btn light", "🎤");
 micButton.type = "button";
 micButton.setAttribute("aria-label", "Enregistrer un message vocal");
 micButton.style.cssText = "padding:10px;min-width:0;flex:none";
-$("chat-form").prepend(photoButton, micButton);
+$("chat-form").prepend(photoButton);
+$("chat-form").insertBefore(micButton, $("chat-form").querySelector('button[type="submit"], button:not([type])'));
 $("chat-form").append(photoInput);
 
 let recording = null; // enregistrement en cours
@@ -610,8 +649,46 @@ photoInput.onchange = async () => {
     sendMessage({ photo, text: caption.value.trim().slice(0, MAX_TEXT) })));
 };
 
-// Vocal : jusqu'à 60 secondes, qualité réduite
-micButton.onclick = async () => {
+// Vocal façon WhatsApp : maintenir le micro, glisser vers le haut pour verrouiller,
+// vers la gauche pour annuler. Le vocal s'écoute avant l'envoi.
+micButton.style.cssText += ";touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none";
+micButton.addEventListener("contextmenu", (event) => event.preventDefault());
+$("chat-form").style.position = "relative";
+const recBar = el("div", "card");
+recBar.hidden = true;
+recBar.style.cssText = "position:absolute;left:0;right:0;bottom:100%;margin:0 0 6px;z-index:5;box-shadow:0 2px 10px rgba(0,0,0,.25)";
+$("chat-form").append(recBar);
+
+let hold = null; // geste en cours { x, y, ended }
+const buzz = () => { try { navigator.vibrate && navigator.vibrate(25); } catch (error) { /* ignoré */ } };
+const clock = (s) => Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+
+function hideBar() {
+  recBar.hidden = true;
+  recBar.replaceChildren();
+}
+const baseClear = clearPanel;
+clearPanel = function () { // eslint-disable-line no-func-assign
+  baseClear();
+  hideBar();
+};
+
+function lockRecording() {
+  if (!recording || recording.locked) return;
+  recording.locked = true;
+  buzz();
+  const stop = el("button", "btn", "■ Arrêter");
+  stop.type = "button";
+  stop.onclick = () => recording && recording.recorder.stop();
+  const cancel = el("button", "btn light", "Annuler");
+  cancel.type = "button";
+  cancel.onclick = () => clearPanel();
+  const row = el("div", "row");
+  row.append(stop, cancel);
+  recording.hint.replaceChildren(row);
+}
+
+async function beginRecording(gesture) {
   if (!openUid) return;
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
     return toast("Les messages vocaux ne sont pas pris en charge par ce navigateur.");
@@ -621,6 +698,10 @@ micButton.onclick = async () => {
     stream = await navigator.mediaDevices.getUserMedia({ audio: true });
   } catch (error) {
     return toast("Micro refusé ou indisponible. Autorisez le micro pour GEBA dans votre navigateur.");
+  }
+  if (gesture.ended || recording) { // doigt déjà levé : on n'enregistre pas
+    stream.getTracks().forEach((t) => t.stop());
+    return toast("Maintenez le bouton micro enfoncé pour enregistrer.");
   }
   const mime = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"]
     .find((type) => MediaRecorder.isTypeSupported(type)) || "";
@@ -632,30 +713,22 @@ micButton.onclick = async () => {
     return toast("Enregistrement vocal impossible sur cet appareil.");
   }
   const chunks = [];
-  const label = el("div", "", "● Enregistrement… 0 s");
-  label.style.cssText = "font-weight:700;color:var(--danger);margin-bottom:10px";
   const started = Date.now();
-  recording = { recorder, stream, timer: null };
-  const stop = el("button", "btn", "■ Arrêter");
-  stop.type = "button";
-  const cancel = el("button", "btn light", "Annuler");
-  cancel.type = "button";
-  cancel.onclick = clearPanel;
-  const row = el("div", "row");
-  row.append(stop, cancel);
-  showPanel(label, row);
+  const label = el("div", "", "● 0:00");
+  label.style.cssText = "font-weight:700;color:var(--danger);margin-bottom:4px";
+  const hint = el("div", "muted", "← glissez pour annuler · ↑ glissez pour verrouiller");
+  hint.style.fontSize = ".85rem";
+  recBar.replaceChildren(label, hint);
+  recBar.hidden = false;
+  recording = { recorder, stream, timer: null, locked: false, hint, started };
+  buzz();
 
-  const finish = () => {
-    if (!recording) return;
-    clearInterval(recording.timer);
-    recording.recorder.onstop = null;
-    recording.recorder.stop();
-  };
   recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
   recorder.onstop = () => {
     stream.getTracks().forEach((t) => t.stop());
     clearInterval(recording && recording.timer);
     recording = null;
+    hideBar();
     const seconds = Math.max(1, Math.min(AUDIO_SECONDS, Math.round((Date.now() - started) / 1000)));
     const blob = new Blob(chunks, { type: recorder.mimeType || mime || "audio/webm" });
     const reader = new FileReader();
@@ -674,14 +747,43 @@ micButton.onclick = async () => {
     };
     reader.readAsDataURL(blob);
   };
-  stop.onclick = () => recorder.stop();
   recorder.start();
   recording.timer = setInterval(() => {
     const seconds = Math.round((Date.now() - started) / 1000);
-    label.textContent = "● Enregistrement… " + seconds + " s (max " + AUDIO_SECONDS + ")";
+    label.textContent = "● " + clock(seconds) + " / " + clock(AUDIO_SECONDS);
     if (seconds >= AUDIO_SECONDS) recorder.stop();
   }, 250);
+}
+
+micButton.addEventListener("pointerdown", (event) => {
+  if (!openUid || (event.pointerType === "mouse" && event.button !== 0)) return;
+  event.preventDefault();
+  try { micButton.setPointerCapture(event.pointerId); } catch (error) { /* ignoré */ }
+  hold = { x: event.clientX, y: event.clientY, ended: false };
+  beginRecording(hold);
+});
+micButton.addEventListener("pointermove", (event) => {
+  if (!hold || hold.ended || !recording || recording.locked) return;
+  const dx = event.clientX - hold.x;
+  const dy = event.clientY - hold.y;
+  if (dy < -60) lockRecording();
+  else if (dx < -90) { buzz(); clearPanel(); hold.ended = true; }
+});
+const release = (cancelled) => {
+  if (!hold) return;
+  const gesture = hold;
+  hold = null;
+  gesture.ended = true;
+  if (!recording || recording.locked) return;
+  if (cancelled) return clearPanel();
+  if (Date.now() - recording.started < 1000) {
+    clearPanel();
+    return toast("Maintenez le bouton micro enfoncé pour enregistrer.");
+  }
+  recording.recorder.stop();
 };
+micButton.addEventListener("pointerup", () => release(false));
+micButton.addEventListener("pointercancel", () => release(true));
 
 // ---------- Agrandir une photo ----------
 function showPhoto(src) {
