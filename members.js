@@ -115,7 +115,10 @@ function memberCard(m) {
       note.style.cssText = "width:100%;margin-bottom:8px";
       actions.append(note);
     }
-    actions.append(el("span", "grow", "Demande envoyée"), actionButton("Annuler", "btn light", remove));
+      const write = el("button", "btn", "💬 Écrire");
+    write.type = "button";
+    write.onclick = () => document.dispatchEvent(new CustomEvent("geba-chat", { detail: { uid: m.id, name: m.name } }));
+    actions.append(el("span", "grow", "✅ Ami"), write, actionButton("Retirer", "btn light", remove));
   }
   card.append(head, actions);
   return card;
