@@ -143,7 +143,7 @@ function draw() {
 
   box.replaceChildren(
     el("h3", "", "Membres inscrits"),
-    el("p", "muted", "Vrais amis : " + friendsCount + " · Demandes reçues : " + received),
+        el("p", "muted", "Mes amis : " + friendsCount + " (dans Messages) · Demandes reçues : " + received),
     ...(cards.length ? cards : [el("p", "muted", message || "Aucun membre trouvé.")]),
     el("h3", "", "Personnes fictives (démonstration)")
   );
