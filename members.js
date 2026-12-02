@@ -137,6 +137,7 @@ function draw() {
     return r.to === me ? 0 : 2;
   };
   const cards = members
+        .filter((m) => (requestWith(m.id) || {}).status !== "accepted")
     .filter((m) => (m.name + " " + m.country).toLowerCase().includes(q))
     .sort((a, b) => rank(a) - rank(b))
     .map(memberCard);
