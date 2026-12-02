@@ -97,7 +97,10 @@ function memberCard(m) {
     add.onclick = () => { invitingId = m.id; inviteDraft = ""; draw(); };
     actions.append(add);
   } else if (r.status === "accepted") {
-    actions.append(el("span", "grow", "✅ Ami"), actionButton("Retirer", "btn light", remove));
+    const write = el("button", "btn", "💬 Écrire");
+    write.type = "button";
+    write.onclick = () => document.dispatchEvent(new CustomEvent("geba-chat", { detail: { uid: m.id, name: m.name } }));
+    actions.append(el("span", "grow", "✅ Ami"), write, actionButton("Retirer", "btn light", remove));
   } else if (r.to === me) {
     if (r.message) {
       const note = el("div", "muted", "💬 « " + r.message + " »");
@@ -115,10 +118,7 @@ function memberCard(m) {
       note.style.cssText = "width:100%;margin-bottom:8px";
       actions.append(note);
     }
-      const write = el("button", "btn", "💬 Écrire");
-    write.type = "button";
-    write.onclick = () => document.dispatchEvent(new CustomEvent("geba-chat", { detail: { uid: m.id, name: m.name } }));
-    actions.append(el("span", "grow", "✅ Ami"), write, actionButton("Retirer", "btn light", remove));
+    actions.append(el("span", "grow", "Demande envoyée"), actionButton("Annuler", "btn light", remove));
   }
   card.append(head, actions);
   return card;
