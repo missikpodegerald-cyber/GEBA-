@@ -3,6 +3,7 @@
 // candidatures visibles seulement par le candidat et le recruteur.
 // À charger APRÈS posts.js (module).
 // pros/{uid} : compte professionnel (privé)
+// seekers/{uid} : profil de chercheur d'emploi publié (visible par tous les membres)
 // jobs/{id} : offres
 // applications/{offre_candidat} : candidatures
 // =====================================================
@@ -25,6 +26,9 @@ let jobs = [];                // offres visibles (candidat)
 let jobsAt = 0;
 let mine = [];                // mes offres (recruteur)
 let apps = [];                // candidatures (envoyées ou reçues)
+let seeker = null;            // mon profil de chercheur d'emploi publié (candidat)
+let seekers = [];             // profils publiés (recruteur)
+let pickRole;                 // undefined = rôle du compte, "" = écran de choix
 
 const day = (t) => new Date(t).toLocaleDateString("fr-FR");
 const msOf = (t) => (t && typeof t.toMillis === "function" ? t.toMillis() : Number(t) || Date.now());
@@ -82,6 +86,34 @@ async function loadJobs(force) {
     jobsAt = Date.now();
   } catch (error) {
     toast("Offres indisponibles : " + (error.code || error.message));
+  }
+}
+
+async function loadSeeker() {
+  await ready();
+  try {
+    const snap = await fs.getDoc(fs.doc(db, "seekers", me));
+    seeker = snap.exists() ? snap.data() : null;
+  } catch (error) {
+    seeker = null;
+    toast("Mon profil publié est indisponible : " + (error.code || error.message));
+  }
+}
+
+async function loadSeekers() {
+  await ready();
+  try {
+    const snap = await fs.getDocs(fs.query(fs.collection(db, "seekers"), fs.orderBy("createdAt", "desc"), fs.limit(50)));
+    seekers = snap.docs.map((d) => {
+      const x = d.data({ serverTimestamps: "estimate" });
+      return {
+        id: d.id, name: String(x.name || "Membre"), headline: String(x.headline || ""), skills: String(x.skills || ""),
+        place: String(x.place || ""), text: String(x.text || ""), createdAt: msOf(x.createdAt)
+      };
+    });
+  } catch (error) {
+    seekers = [];
+    toast("Candidats indisponibles : " + (error.code || error.message));
   }
 }
 
@@ -162,13 +194,14 @@ renderJobs = async function () {
     el("div", "muted", pro.headline),
     btn("Modifier mon compte professionnel", "btn light", () => {
       editing = true;
+      pickRole = undefined;
       renderJobs();
     })
   );
   view().append(head, el("p", "muted", "Chargement des offres…"));
   const note = view().lastChild;
-  if (recruiter) await Promise.all([loadMyOffers(), loadApps("jobOwner")]);
-  else await Promise.all([loadJobs(false), loadApps("candidateId")]);
+  if (recruiter) await Promise.all([loadMyOffers(), loadApps("jobOwner"), loadSeekers()]);
+  else await Promise.all([loadJobs(false), loadApps("candidateId"), loadSeeker()]);
   if (token !== session || !$("view-jobs") || $("view-jobs").hidden) return;
   note.remove();
   if (recruiter) recruiterView();
@@ -177,26 +210,44 @@ renderJobs = async function () {
 
 function proForm() {
   const old = pro || {};
+  const role = pickRole !== undefined ? pickRole : (pro ? pro.role : "");
+  view().replaceChildren(el("h2", "", "Emplois"));
+
+  if (!role) {
+    const box = el("div", "card");
+    box.append(el("h3", "", "Que voulez-vous faire ?"));
+    const seek = btn("🔎 Je cherche un emploi", "btn", () => { pickRole = "candidat"; proForm(); });
+    const hire = btn("🏢 Je recrute", "btn", () => { pickRole = "recruteur"; proForm(); });
+    seek.style.cssText = hire.style.cssText = "width:100%;margin-top:8px";
+    box.append(
+      seek,
+      el("p", "muted", "Vous voyez les offres, vous postulez, et vous pouvez publier votre profil pour être trouvé par les recruteurs."),
+      hire,
+      el("p", "muted", "Vous publiez des offres d'emploi, vous recevez des candidatures et vous trouvez des candidats.")
+    );
+    if (pro) box.append(btn("Annuler", "btn light", () => { editing = false; pickRole = undefined; renderJobs(); }));
+    return view().append(box);
+  }
+
   const form = el("form", "card");
-  form.append(el("p", "", "Créez votre compte professionnel. Il n'est visible que par vous."));
-  const role = el("select");
-  role.setAttribute("aria-label", "Type de compte");
-  role.append(new Option("Je cherche un emploi (candidat)", "candidat"), new Option("Je recrute (recruteur)", "recruteur"));
-  role.value = old.role || "candidat";
-  form.append(role);
-  const headline = field(form, "Votre métier ou votre entreprise", "input", 80, old.headline);
-  const skills = field(form, "Vos compétences ou votre activité", "textarea", 300, old.skills);
+  form.append(el("h3", "", role === "recruteur" ? "Compte recruteur" : "Compte candidat"));
+  form.append(el("p", "muted", "Ces informations sont privées. Vous choisirez ensuite ce que vous publiez."));
+  const keep = old.role === role;
+  const headline = field(form, role === "recruteur" ? "Votre entreprise ou votre activité" : "Votre métier (ex. comptable, électricien)", "input", 80, keep ? old.headline : "");
+  const skills = field(form, role === "recruteur" ? "Ce que fait votre entreprise" : "Vos compétences", "textarea", 300, keep ? old.skills : "");
   const save = el("button", "btn", "Enregistrer");
-  form.append(save);
+  form.append(save, btn("Changer de type de compte", "btn light", () => { pickRole = ""; proForm(); }));
+  if (pro) form.append(btn("Annuler", "btn light", () => { editing = false; pickRole = undefined; renderJobs(); }));
   form.onsubmit = async (event) => {
     event.preventDefault();
     save.disabled = true;
     try {
       await ready();
-      const next = { role: role.value, headline: headline.value.trim(), skills: skills.value.trim() };
+      const next = { role, headline: headline.value.trim(), skills: skills.value.trim() };
       await fs.setDoc(fs.doc(db, "pros", me), next);
       pro = next;
       editing = false;
+      pickRole = undefined;
       toast("Compte professionnel enregistré.");
       renderJobs();
     } catch (error) {
@@ -263,8 +314,67 @@ function candidateView() {
     list.replaceChildren(...(cards.length ? cards : [el("p", "muted", "Aucune offre pour l'instant.")]));
   };
   search.oninput = draw;
-  view().append(refresh, search, list);
+  view().append(seekerCard(), refresh, search, list);
   draw();
+}
+
+// Mon profil de chercheur d'emploi : publié seulement si je le décide
+function seekerCard() {
+  const box = el("div", "card");
+  box.append(el("h3", "", "Mon profil de chercheur d'emploi"));
+  const publishForm = () => {
+    const form = el("form");
+    const place = field(form, "Votre ville (ex. Cotonou)", "input", 60, seeker ? seeker.place : "");
+    const text = field(form, "Un message pour les recruteurs", "textarea", 300, seeker ? seeker.text : "");
+    const go = el("button", "btn", seeker ? "Mettre à jour mon profil" : "Publier mon profil");
+    form.append(go);
+    form.onsubmit = async (event) => {
+      event.preventDefault();
+      go.disabled = true;
+      try {
+        await ready();
+        const name = await myDisplayName();
+        const doc = {
+          authorId: me, name, headline: pro.headline, skills: pro.skills,
+          place: place.value.trim(), text: text.value.trim(), createdAt: fs.serverTimestamp()
+        };
+        await fs.setDoc(fs.doc(db, "seekers", me), doc);
+        seeker = { ...doc, createdAt: Date.now() };
+        toast("Profil publié. Les recruteurs peuvent vous trouver.");
+        renderJobs();
+      } catch (error) {
+        go.disabled = false;
+        toast(error.code === "permission-denied" ? "Publication refusée : les règles de sécurité doivent être à jour." : "Publication impossible : " + (error.code || error.message));
+      }
+    };
+    return form;
+  };
+  if (seeker) {
+    box.append(
+      el("p", "", "✅ Votre profil est publié. Tous les membres connectés peuvent le voir."),
+      el("div", "muted", seeker.headline + " · " + seeker.place),
+      el("p", "muted", seeker.text)
+    );
+    const edit = btn("Mettre à jour", "btn light", () => { edit.replaceWith(publishForm()); });
+    const remove = btn("Retirer mon profil", "btn light", async () => {
+      try {
+        await ready();
+        await fs.deleteDoc(fs.doc(db, "seekers", me));
+        seeker = null;
+        toast("Profil retiré.");
+        renderJobs();
+      } catch (error) {
+        toast("Action impossible : " + (error.code || error.message));
+      }
+    });
+    box.append(edit, remove);
+  } else {
+    box.append(
+      el("p", "muted", "Facultatif. Publiez votre profil pour que les recruteurs vous trouvent. Seront visibles par tous les membres : votre nom, votre métier, vos compétences, votre ville et votre message. Votre numéro n'est jamais publié."),
+      publishForm()
+    );
+  }
+  return box;
 }
 
 // ---------- Recruteur ----------
@@ -344,6 +454,49 @@ function recruiterView() {
     }));
     view().append(card);
   });
+
+  // Candidats qui ont publié leur profil
+  view().append(el("h3", "", "Candidats qui cherchent un emploi"));
+  const find = el("input");
+  find.type = "search";
+  find.placeholder = "Métier, compétence ou ville…";
+  const people = el("div");
+  const drawPeople = () => {
+    const q = find.value.trim().toLowerCase();
+    const cards = seekers
+      .filter((x) => (x.name + " " + x.headline + " " + x.skills + " " + x.place).toLowerCase().includes(q))
+      .map((x) => {
+        const c = el("article", "card");
+        c.append(el("strong", "", x.name), el("div", "muted", x.headline + " · " + x.place + " · " + day(x.createdAt)));
+        c.append(el("div", "", "Compétences : " + x.skills));
+        const note = el("p", "post-text", x.text);
+        note.style.cssText = "white-space:pre-wrap;overflow-wrap:anywhere";
+        c.append(note, btn("Contacter", "btn light", async () => {
+          let friend = false;
+          try {
+            const lists = await Promise.all(["from", "to"].map((side) =>
+              fs.getDocs(fs.query(fs.collection(db, "requests"), fs.where(side, "==", me)))));
+            friend = lists.flatMap((l) => l.docs).some((d) => {
+              const r = d.data();
+              return r.status === "accepted" && (r.from === x.id || r.to === x.id);
+            });
+          } catch (error) { /* on tente la recherche */ }
+          if (friend) { // déjà amis : on écrit directement
+            document.dispatchEvent(new CustomEvent("geba-chat", { detail: { uid: x.id, name: x.name } }));
+            return;
+          }
+          document.querySelector('.nav button[data-view="search"]').click();
+          $("search-input").value = x.name;
+          $("search-input").dispatchEvent(new Event("input"));
+          toast("Envoyez une demande d'ami avec un message d'invitation.");
+        }));
+        return c;
+      });
+    people.replaceChildren(...(cards.length ? cards : [el("p", "muted", "Aucun candidat n'a encore publié son profil.")]));
+  };
+  find.oninput = drawPeople;
+  view().append(find, people);
+  drawPeople();
 }
 
 // ---------- Connexion / déconnexion ----------
@@ -355,6 +508,9 @@ onAuthStateChanged(auth, (user) => {
   jobsAt = 0;
   mine = [];
   apps = [];
+  seeker = null;
+  seekers = [];
+  pickRole = undefined;
   myName = "";
   me = user ? user.uid : null;
   if (!$("view-jobs").hidden) renderJobs();
