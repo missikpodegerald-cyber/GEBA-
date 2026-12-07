@@ -215,6 +215,14 @@ async function removeAccount(password) {
     await wipe(fs, db, posts.docs.map((p) => fs.doc(db, "wall", uid, "posts", p.id)));
   }
 
+    // Statuts de 24 h et leurs vidéos
+  const stories = await fs.getDocs(fs.query(fs.collection(db, "stories", uid, "items"), fs.limit(20)));
+  for (const s of stories.docs) {
+    const v = s.data().video;
+    if (v && v.parts) await wipe(fs, db, Array.from({ length: Math.min(5, v.parts) }, (_, i) => fs.doc(db, "stories", uid, "items", s.id, "parts", String(i))));
+  }
+  await wipe(fs, db, stories.docs.map((s) => fs.doc(db, "stories", uid, "items", s.id)));
+
   // Offres d'emploi, leurs candidatures, et mes candidatures
   const received = await fs.getDocs(fs.query(fs.collection(db, "applications"), fs.where("jobOwner", "==", uid)));
   await wipe(fs, db, received.docs.map((a) => fs.doc(db, "applications", a.id)));
