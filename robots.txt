@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://geba-app.pages.dev/sitemap.xml
