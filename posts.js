@@ -625,6 +625,9 @@ async function publishVideo(prepared, text) {
   videoUrls.set(me + "/" + ref.id, URL.createObjectURL(prepared.blob));
 }
 
+// Outils partagés avec status.js (statuts vidéo)
+window.gebaVideo = { prepare: prepareVideo, toBase64, bytesOf, sizeLabel, MAX_SEC };
+
 const videoInput = el("input");
 videoInput.type = "file";
 videoInput.accept = "video/*";
