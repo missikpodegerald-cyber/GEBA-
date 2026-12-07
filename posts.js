@@ -319,7 +319,7 @@ function postCard(p) {
   const head = el("div", "row");
   const info = el("div", "grow");
   info.append(el("strong", "", p.name), el("div", "muted", when(p.createdAt)));
-  head.append(avatar({ name: p.name }), info);
+    head.append(window.gebaAvatar ? window.gebaAvatar(p.uid, p.name) : avatar({ name: p.name }), info);
   if (p.uid === me) {
     const del = el("button", "btn light", "🗑️");
     del.type = "button";
