@@ -3,6 +3,8 @@
 // À charger APRÈS messaging.js (module).
 // Chaque publication : wall/{auteur}/posts/{id}
 // J'aime : liste likedBy dans la publication. Commentaires : sous-collection.
+// Vidéos courtes : réduites dans le navigateur (15 s max, 2,5 Mo max), découpées en
+// parties wall/{auteur}/posts/{id}/parts/{0..4}, lues seulement quand on appuie sur « Lire ».
 // =====================================================
 import { getApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
@@ -14,6 +16,10 @@ const MAX_COMMENT = 300;
 const PHOTO_MAX = 120000;
 const MAX_FRIENDS = 40;     // murs lus à chaque actualisation (limite les lectures)
 const CACHE_MS = 60000;     // pas de nouvelle lecture avant 60 s sauf demande
+const MAX_SEC = 15;         // durée maximale d'une vidéo
+const MAX_BYTES = 2500000;  // taille maximale après réduction
+const PART = 700000;        // caractères par partie (multiple de 4)
+const MAX_VIDEOS = 5;       // vidéos conservées par membre (protège le quota gratuit)
 
 let fs = null;
 let db = null;
@@ -28,6 +34,7 @@ let perWall = 5;            // publications lues par mur
 let shown = 20;             // publications affichées
 let more = false;
 let photo = "";             // photo en préparation
+const videoUrls = new Map(); // "auteur/id" -> adresse locale de la vidéo déjà chargée
 
 const key = (p) => p.uid + "/" + p.id;
 const when = (t) => new Date(t).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
@@ -64,7 +71,9 @@ function toPost(uid, d) {
   const x = d.data({ serverTimestamps: "estimate" });
   return {
     id: d.id, uid, name: String(x.name || "Membre"), text: x.text || "", photo: x.photo || "",
-    createdAt: msOf(x.createdAt), likedBy: Array.isArray(x.likedBy) ? x.likedBy : []
+    createdAt: msOf(x.createdAt), likedBy: Array.isArray(x.likedBy) ? x.likedBy : [],
+    video: x.video && typeof x.video === "object" ? x.video : null,
+    poster: typeof x.poster === "string" ? x.poster : ""
   };
 }
 
@@ -115,14 +124,14 @@ async function removePost(p) {
   try {
     await ready();
     const snap = await fs.getDocs(fs.query(fs.collection(db, "wall", me, "posts", p.id, "comments"), fs.limit(400)));
-    if (snap.docs.length) {
-      const batch = fs.writeBatch(db);
-      snap.docs.forEach((d) => batch.delete(d.ref || fs.doc(db, "wall", me, "posts", p.id, "comments", d.id)));
-      await batch.commit();
-    }
+    const batch = fs.writeBatch(db);
+    snap.docs.forEach((d) => batch.delete(d.ref || fs.doc(db, "wall", me, "posts", p.id, "comments", d.id)));
+    if (p.video) for (let i = 0; i < p.video.parts; i++) batch.delete(fs.doc(db, "wall", me, "posts", p.id, "parts", String(i)));
+    if (snap.docs.length || p.video) await batch.commit();
     await fs.deleteDoc(fs.doc(db, "wall", me, "posts", p.id));
     posts.delete(key(p));
     comments.delete(key(p));
+    if (videoUrls.has(key(p))) { URL.revokeObjectURL(videoUrls.get(key(p))); videoUrls.delete(key(p)); }
     toast("Publication supprimée.");
     refreshViews();
   } catch (error) {
@@ -220,6 +229,91 @@ function commentBox(p) {
   return box;
 }
 
+// ---------- Lecture d'une vidéo (chargée seulement quand on appuie sur Lire) ----------
+const sizeLabel = (n) => (n >= 1000000 ? (n / 1000000).toFixed(1) + " Mo" : Math.max(1, Math.round(n / 1000)) + " Ko");
+
+function bytesOf(base64) {
+  const bin = atob(base64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+async function videoUrl(p) {
+  if (videoUrls.has(key(p))) return videoUrls.get(key(p));
+  await ready();
+  const docs = await Promise.all(Array.from({ length: p.video.parts }, (_, i) =>
+    fs.getDoc(fs.doc(db, "wall", p.uid, "posts", p.id, "parts", String(i)))));
+  const pieces = docs.map((d) => {
+    if (!d.exists()) throw new Error("vidéo incomplète");
+    return bytesOf(String(d.data().data));
+  });
+  const url = URL.createObjectURL(new Blob(pieces, { type: p.video.mime }));
+  videoUrls.set(key(p), url);
+  return url;
+}
+
+function showVideo(url, holder) {
+  const v = document.createElement("video");
+  v.controls = true;
+  v.playsInline = true;
+  v.preload = "metadata";
+  v.src = url;
+  v.style.cssText = "width:100%;max-height:70vh;border-radius:10px;background:#000;display:block";
+  // Les vidéos enregistrées par le navigateur n'indiquent pas leur durée : on la fait calculer
+  v.addEventListener("loadedmetadata", () => {
+    if (v.duration === Infinity) {
+      v.currentTime = 1e101;
+      v.addEventListener("timeupdate", function reset() {
+        v.removeEventListener("timeupdate", reset);
+        v.currentTime = 0;
+      });
+    }
+  });
+  holder.replaceChildren(v);
+}
+
+function videoBlock(p) {
+  const holder = el("div");
+  holder.style.cssText = "position:relative;margin:8px 0;border-radius:10px;overflow:hidden;background:#000;min-height:140px";
+  if (p.poster) {
+    const img = el("img");
+    img.src = p.poster;
+    img.alt = "Aperçu de la vidéo";
+    img.style.cssText = "width:100%;display:block;opacity:.8";
+    holder.append(img);
+  }
+  const play = el("button", "btn", "▶ Lire la vidéo (" + p.video.sec + " s · " + sizeLabel(p.video.size) + ")");
+  play.type = "button";
+  play.style.cssText = "position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);white-space:normal;max-width:90%";
+  play.onclick = async () => {
+    play.disabled = true;
+    play.textContent = "Chargement…";
+    try {
+      showVideo(await videoUrl(p), holder);
+    } catch (error) {
+      play.disabled = false;
+      play.textContent = "▶ Réessayer";
+      toast(error.code === "permission-denied" ? "Vidéo indisponible : il faut être ami avec l'auteur." : "Vidéo indisponible : " + (error.code || error.message));
+    }
+  };
+  holder.append(play);
+  return holder;
+}
+
+async function share(p) {
+  const data = { title: "GEBA", text: (p.text || "Une publication de " + p.name).slice(0, 100), url: location.origin + "/" };
+  try {
+    if (navigator.share) await navigator.share(data);
+    else {
+      await navigator.clipboard.writeText(data.url);
+      toast("Lien de GEBA copié.");
+    }
+  } catch (error) {
+    if (error && error.name !== "AbortError") toast("Partage impossible sur cet appareil.");
+  }
+}
+
 function postCard(p) {
   const card = el("article", "card");
   const head = el("div", "row");
@@ -250,13 +344,19 @@ function postCard(p) {
     card.append(img);
   }
 
+  if (p.video) card.append(videoBlock(p));
+
   const actions = el("div", "actions");
   const like = el("button", "btn light" + (p.likedBy.includes(me) ? " liked" : ""), "❤️ J'aime (" + p.likedBy.length + ")");
   like.type = "button";
   like.onclick = () => toggleLike(p, like);
   const talk = el("button", "btn light", "💬 Commentaires");
   talk.type = "button";
-  actions.append(like, talk);
+  const send = el("button", "btn light", "↗ Partager");
+  send.type = "button";
+  send.onclick = () => share(p);
+  actions.style.flexWrap = "wrap";
+  actions.append(like, talk, send);
   card.append(actions);
 
   let box = null;
@@ -406,6 +506,211 @@ $("post-form").onsubmit = async (event) => {
   if (submit) submit.disabled = false;
 };
 
+// ---------- Publier une vidéo ----------
+// La vidéo choisie est relue puis réenregistrée en petit (480 px, 15 s, 2,5 Mo au maximum).
+async function prepareVideo(file, progress) {
+  if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) {
+    throw new Error("Ce navigateur ne peut pas préparer les vidéos. Utilisez Chrome.");
+  }
+  const url = URL.createObjectURL(file);
+  const v = document.createElement("video");
+  v.playsInline = true;
+  v.preload = "auto";
+  v.src = url;
+  let audioCtx = null;
+  let stream = null;
+  try {
+    await new Promise((ok, fail) => {
+      v.onloadedmetadata = ok;
+      v.onerror = () => fail(new Error("Format de vidéo non pris en charge par ce navigateur."));
+    });
+    if (!v.videoWidth) throw new Error("Format de vidéo non pris en charge par ce navigateur.");
+    const total = Number.isFinite(v.duration) ? v.duration : MAX_SEC;
+    const sec = Math.min(total, MAX_SEC);
+    const scale = Math.min(1, 480 / Math.max(v.videoWidth, v.videoHeight));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(2, Math.round((v.videoWidth * scale) / 2) * 2);
+    canvas.height = Math.max(2, Math.round((v.videoHeight * scale) / 2) * 2);
+    const g = canvas.getContext("2d");
+    stream = canvas.captureStream(24);
+    try { // le son passe seulement vers l'enregistrement, pas vers le haut-parleur
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const source = audioCtx.createMediaElementSource(v);
+      const dest = audioCtx.createMediaStreamDestination();
+      source.connect(dest);
+      dest.stream.getAudioTracks().forEach((t) => stream.addTrack(t));
+      if (audioCtx.resume) await audioCtx.resume();
+    } catch (error) {
+      console.warn("Vidéo sans son :", error.message);
+    }
+    const mime = ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm", "video/mp4"]
+      .find((m) => MediaRecorder.isTypeSupported(m)) || "";
+    const bps = Math.round(Math.min(900000, Math.max(250000, (MAX_BYTES * 8 * 0.8) / sec - 40000)));
+    const recorder = new MediaRecorder(stream, mime
+      ? { mimeType: mime, videoBitsPerSecond: bps, audioBitsPerSecond: 32000 }
+      : { videoBitsPerSecond: bps, audioBitsPerSecond: 32000 });
+    const chunks = [];
+    recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
+    const finished = new Promise((ok) => { recorder.onstop = ok; });
+    let poster = "";
+    recorder.start(500);
+    await v.play();
+    const began = Date.now();
+    await new Promise((ok) => {
+      const tick = () => {
+        g.drawImage(v, 0, 0, canvas.width, canvas.height);
+        if (!poster && v.currentTime > 0.3) {
+          const small = document.createElement("canvas");
+          small.width = Math.round(canvas.width / 2);
+          small.height = Math.round(canvas.height / 2);
+          small.getContext("2d").drawImage(canvas, 0, 0, small.width, small.height);
+          poster = small.toDataURL("image/jpeg", 0.6);
+        }
+        progress(Math.min(v.currentTime, sec), sec);
+        if (v.currentTime >= sec || v.ended || Date.now() - began > (sec + 10) * 1000) return ok();
+        requestAnimationFrame(tick);
+      };
+      tick();
+    });
+    v.pause();
+    recorder.stop();
+    await finished;
+    const blob = new Blob(chunks, { type: (recorder.mimeType || mime || "video/webm").split(";")[0] });
+    if (!blob.size) throw new Error("La vidéo n'a pas pu être préparée.");
+    if (blob.size > MAX_BYTES) throw new Error("Vidéo trop lourde après réduction (" + sizeLabel(blob.size) + "). Choisissez une vidéo plus courte.");
+    if (!poster) poster = "";
+    return { blob, sec: Math.max(1, Math.round(sec)), mime: blob.type === "video/mp4" ? "video/mp4" : "video/webm", poster, cut: total > MAX_SEC };
+  } finally {
+    if (stream) stream.getTracks().forEach((t) => t.stop());
+    if (audioCtx) audioCtx.close().catch(() => {});
+    URL.revokeObjectURL(url);
+  }
+}
+
+function toBase64(blob) {
+  return new Promise((ok, fail) => {
+    const reader = new FileReader();
+    reader.onload = () => ok(String(reader.result).split(",")[1] || "");
+    reader.onerror = () => fail(new Error("Lecture de la vidéo impossible."));
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function publishVideo(prepared, text) {
+  await ready();
+  const mineVideos = await fs.getDocs(fs.query(fs.collection(db, "wall", me, "posts"), fs.where("video.parts", ">=", 1), fs.limit(MAX_VIDEOS + 1)));
+  if (mineVideos.docs.length >= MAX_VIDEOS) {
+    throw new Error("Vous avez déjà " + MAX_VIDEOS + " vidéos. Supprimez-en une pour en publier une nouvelle (limite du service gratuit).");
+  }
+  const name = await myDisplayName();
+  const data64 = await toBase64(prepared.blob);
+  const parts = Math.ceil(data64.length / PART);
+  const ref = fs.doc(fs.collection(db, "wall", me, "posts"));
+  const batch = fs.writeBatch(db);
+  for (let i = 0; i < parts; i++) {
+    batch.set(fs.doc(db, "wall", me, "posts", ref.id, "parts", String(i)), { i, data: data64.slice(i * PART, (i + 1) * PART) });
+  }
+  const post = {
+    authorId: me, name, createdAt: fs.serverTimestamp(), likedBy: [],
+    video: { mime: prepared.mime, sec: prepared.sec, parts, size: prepared.blob.size }
+  };
+  if (prepared.poster) post.poster = prepared.poster;
+  if (text) post.text = text;
+  batch.set(ref, post);
+  await batch.commit();
+  posts.set(me + "/" + ref.id, {
+    id: ref.id, uid: me, name, text, photo: "", createdAt: Date.now(), likedBy: [],
+    video: post.video, poster: prepared.poster
+  });
+  videoUrls.set(me + "/" + ref.id, URL.createObjectURL(prepared.blob));
+}
+
+const videoInput = el("input");
+videoInput.type = "file";
+videoInput.accept = "video/*";
+videoInput.hidden = true;
+const videoLabel = el("label", "btn light", "🎬 Vidéo");
+videoLabel.append(videoInput);
+$("post-photo").parentElement.after(videoLabel);
+
+const videoPanel = el("div", "card");
+videoPanel.hidden = true;
+$("feed").before(videoPanel);
+let preparing = 0;
+
+function closeVideoPanel() {
+  preparing++;
+  videoPanel.hidden = true;
+  videoPanel.replaceChildren();
+}
+
+videoInput.onchange = async () => {
+  const file = videoInput.files[0];
+  videoInput.value = "";
+  if (!file) return;
+  if (!me) return toast("Connexion en cours, réessayez dans un instant.");
+  const token = ++preparing;
+  const bar = el("progress");
+  bar.max = 100;
+  bar.value = 0;
+  bar.style.width = "100%";
+  const label = el("div", "muted", "Préparation de la vidéo… ne quittez pas cette page.");
+  const cancel = el("button", "btn light", "Annuler");
+  cancel.type = "button";
+  cancel.onclick = closeVideoPanel;
+  videoPanel.replaceChildren(el("strong", "", "🎬 Nouvelle vidéo"), label, bar, cancel);
+  videoPanel.hidden = false;
+  try {
+    const prepared = await prepareVideo(file, (now, total) => {
+      bar.value = Math.round((now / total) * 100);
+      label.textContent = "Préparation de la vidéo… " + Math.round(now) + " / " + Math.round(total) + " s (ne quittez pas cette page)";
+    });
+    if (token !== preparing) return;
+    const preview = document.createElement("video");
+    preview.controls = true;
+    preview.playsInline = true;
+    preview.preload = "metadata";
+    const previewUrl = URL.createObjectURL(prepared.blob);
+    preview.src = previewUrl;
+    preview.style.cssText = "width:100%;max-height:50vh;border-radius:10px;background:#000;display:block;margin:8px 0";
+    const note = el("div", "muted", prepared.sec + " s · " + sizeLabel(prepared.blob.size) + (prepared.cut ? " · seules les " + MAX_SEC + " premières secondes sont gardées" : ""));
+    const description = el("textarea");
+    description.rows = 2;
+    description.maxLength = 300;
+    description.placeholder = "Description de la vidéo (facultative)";
+    description.style.margin = "8px 0";
+    const go = el("button", "btn", "Publier la vidéo");
+    go.type = "button";
+    const row = el("div", "row");
+    const abort = el("button", "btn light", "Annuler");
+    abort.type = "button";
+    abort.onclick = () => { URL.revokeObjectURL(previewUrl); closeVideoPanel(); };
+    row.append(go, abort);
+    go.onclick = async () => {
+      go.disabled = true;
+      go.textContent = "Publication…";
+      try {
+        await publishVideo(prepared, description.value.trim().slice(0, 300));
+        URL.revokeObjectURL(previewUrl);
+        closeVideoPanel();
+        toast("Vidéo publiée. Vos amis peuvent la regarder.");
+        refreshViews();
+      } catch (error) {
+        go.disabled = false;
+        go.textContent = "Publier la vidéo";
+        toast(error.code === "permission-denied"
+          ? "Publication refusée : les règles de sécurité doivent être à jour."
+          : error.message || "Publication impossible.");
+      }
+    };
+    videoPanel.replaceChildren(el("strong", "", "🎬 Aperçu avant publication"), preview, note, description, row);
+  } catch (error) {
+    if (token !== preparing) return;
+    closeVideoPanel();
+    toast(error.message || "Vidéo impossible à préparer.");
+  }
+};
+
 // ---------- Connexion / déconnexion ----------
 onAuthStateChanged(auth, (user) => {
   session++;
@@ -418,6 +723,9 @@ onAuthStateChanged(auth, (user) => {
   more = false;
   photo = "";
   myName = "";
+  closeVideoPanel();
+  videoUrls.forEach((u) => URL.revokeObjectURL(u));
+  videoUrls.clear();
   me = user ? user.uid : null;
   if (me && !$("view-home").hidden) renderFeed();
   else if (!$("view-home").hidden && typeof data !== "undefined" && data.loggedIn) drawFeed();
