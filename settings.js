@@ -177,7 +177,7 @@ function renderSettings() {
 
   // 5. À propos
   nodes.push(card("À propos",
-    el("p", "", "GEBA · Créé par MISSIKPODE Barbara Gérald"),
+        el("p", "", "GEBA · Créé par MISSIKPODE Barbara Gérald"),
     el("p", "muted", "Version de test. Les groupes sont encore en démonstration. Les appels et les statuts de 24 h ne sont pas encore disponibles. Les vidéos sont limitées à 15 secondes."),
     el("p", "muted", "Le règlement, les conditions d'utilisation et la politique de confidentialité seront ajoutés ici dès qu'ils seront rédigés.")
   ));
