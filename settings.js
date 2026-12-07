@@ -238,7 +238,7 @@ async function removeAccount(password) {
 
   // Profil, données privées, compte pro, statut d'activité
   await wipe(fs, db, [
-    fs.doc(db, "pros", uid), fs.doc(db, "seekers", uid), fs.doc(db, "users_private", uid), fs.doc(db, "users", uid), fs.doc(db, "presence", uid)
+    fs.doc(db, "pros", uid), fs.doc(db, "seekers", uid),  fs.doc(db, "avatars", uid), fs.doc(db, "users_private", uid), fs.doc(db, "users", uid), fs.doc(db, "presence", uid)
   ]);
 
   await deleteUser(user);
