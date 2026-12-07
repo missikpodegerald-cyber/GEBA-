@@ -560,18 +560,55 @@ const photoInput = el("input");
 photoInput.type = "file";
 photoInput.accept = "image/*";
 photoInput.hidden = true;
-const photoButton = el("button", "btn light", "📷");
+const cameraInput = el("input");
+cameraInput.type = "file";
+cameraInput.accept = "image/*";
+cameraInput.setAttribute("capture", "environment");
+cameraInput.hidden = true;
+// Bouton « + » (comme dans l'application Claude) : ouvre un petit menu de choix
+const photoButton = el("button", "btn light", "+");
 photoButton.type = "button";
-photoButton.setAttribute("aria-label", "Envoyer une photo");
-photoButton.style.cssText = "padding:10px;min-width:0;flex:none";
-photoButton.onclick = () => photoInput.click();
+photoButton.setAttribute("aria-label", "Ajouter une photo");
+photoButton.style.cssText = "padding:0;min-width:0;flex:none;width:42px;height:42px;border-radius:50%;font-size:1.5rem;line-height:1;display:grid;place-items:center";
+const plusMenu = el("div", "plus-menu");
+plusMenu.hidden = true;
+plusMenu.style.cssText = "background:var(--card);border:1px solid var(--border);border-radius:12px;box-shadow:0 4px 16px rgba(0,0,0,.18);position:absolute;left:0;bottom:calc(100% + 6px);z-index:5;padding:6px;display:flex;flex-direction:column;gap:6px;min-width:190px";
+{
+  const gallery = el("button", "btn light", "🖼️ Photo de la galerie");
+  gallery.type = "button";
+  gallery.onclick = () => { plusMenu.hidden = true; photoInput.click(); };
+  const shoot = el("button", "btn light", "📸 Prendre une photo");
+  shoot.type = "button";
+  shoot.onclick = () => { plusMenu.hidden = true; cameraInput.click(); };
+  plusMenu.append(gallery, shoot);
+}
+photoButton.onclick = () => { plusMenu.hidden = !plusMenu.hidden; };
+document.addEventListener("click", (event) => {
+  if (!plusMenu.hidden && !plusMenu.contains(event.target) && event.target !== photoButton) plusMenu.hidden = true;
+});
 const micButton = el("button", "btn light", "🎤");
 micButton.type = "button";
 micButton.setAttribute("aria-label", "Enregistrer un message vocal");
-micButton.style.cssText = "padding:10px;min-width:0;flex:none";
+micButton.style.cssText = "padding:0;min-width:0;flex:none;width:42px;height:42px;border-radius:50%;display:grid;place-items:center";
 $("chat-form").prepend(photoButton);
 $("chat-form").insertBefore(micButton, $("chat-form").querySelector('button[type="submit"], button:not([type])'));
-$("chat-form").append(photoInput);
+$("chat-form").append(photoInput, cameraInput, plusMenu);
+$("chat-form").style.position = "relative";
+{ // Champ vide : micro. Texte écrit : bouton Envoyer à la place du micro.
+  const form = $("chat-form");
+  const input = $("chat-input");
+  const send = form.querySelector('button[type="submit"], button:not([type])');
+  const swap = () => {
+    const has = Boolean(input.value.trim());
+    send.hidden = !has;
+    micButton.hidden = has;
+  };
+  input.addEventListener("input", swap);
+  input.style.borderRadius = "22px";
+  send.style.borderRadius = "50%";
+  send.style.cssText += ";width:42px;height:42px;padding:0";
+  swap();
+}
 
 let recording = null; // enregistrement en cours
 
@@ -626,6 +663,16 @@ async function compressPhoto(file) {
   }
   throw new Error("Photo trop lourde");
 }
+
+cameraInput.onchange = () => {
+  const file = cameraInput.files[0];
+  cameraInput.value = "";
+  if (!file) return;
+  const list = new DataTransfer();
+  list.items.add(file);
+  photoInput.files = list.files;
+  photoInput.onchange();
+};
 
 photoInput.onchange = async () => {
   const file = photoInput.files[0];
