@@ -162,6 +162,56 @@ function decorateComposer() {
   row.replaceChildren(window.gebaAvatar(me, data.user.name), el("strong", "", data.user.name));
 }
 
+// ---------- En-tête d'Accueil : couverture, photo, nom, boutons (comme Facebook) ----------
+const homeCard = el("div", "card");
+homeCard.id = "home-me";
+homeCard.hidden = true;
+homeCard.style.overflow = "hidden";
+$("post-form").before(homeCard);
+
+function openSettingsPage() {
+  const b = [...$("view-profile").querySelectorAll("button")].find((x) => x.textContent.includes("Paramètres"));
+  if (b) b.click();
+  else toast("Paramètres indisponibles : settings.js n'est pas chargé.");
+}
+
+function decorateHome() {
+  if (!me || typeof data === "undefined" || !data.user) { homeCard.hidden = true; return; }
+  homeCard.hidden = false;
+  const cover = el("div", "cover");
+  cover.style.height = "110px";
+  const known = readAv(me);
+  if (known && known.cover) cover.style.backgroundImage = "url(" + known.cover + ")";
+  fetchAv(me).then((a) => { if (a.cover) cover.style.backgroundImage = "url(" + a.cover + ")"; });
+  const holder = el("div");
+  holder.style.cssText = "display:flex;justify-content:center;margin-top:-44px;position:relative";
+  holder.append(window.gebaAvatar(me, data.user.name, true));
+  const name = el("strong", "", data.user.name);
+  name.style.cssText = "display:block;text-align:center;margin:6px 0 8px";
+  const tools = el("div", "row");
+  tools.style.cssText = "justify-content:center;flex-wrap:wrap";
+  const settings = el("button", "btn light", "⚙️ Paramètres");
+  settings.type = "button";
+  settings.onclick = openSettingsPage;
+  tools.append(
+    pickImage("📷 Photo de profil", 192, 192, 28000, true, async (url) => {
+      await saveAvatarField("photo", url);
+      data.user.photo = url;
+      save();
+      toast("Photo de profil changée. Vos amis la verront.");
+      decorateHome();
+      decorateComposer();
+    }),
+    pickImage("🖼️ Couverture", 720, 270, 80000, true, async (url) => {
+      await saveAvatarField("cover", url);
+      toast("Couverture changée. Vos amis la verront.");
+      decorateHome();
+    }),
+    settings
+  );
+  homeCard.replaceChildren(cover, holder, name, tools);
+}
+
 function pickImage(label, w, h, limit, crop, onDone) {
   const input = el("input");
   input.type = "file";
@@ -186,39 +236,15 @@ function pickImage(label, w, h, limit, crop, onDone) {
   return b;
 }
 
+// Profil : la photo et la couverture se changent dans Accueil. Ici : photo affichée, Paramètres en haut.
 function decorateProfile() {
   if (!me) return;
   const holder = $("profile-avatar");
   const cardNode = holder.parentElement;
   cardNode.querySelectorAll(".cover, .photo-tools").forEach((n) => n.remove());
-  const cover = el("div", "cover");
-  const known = readAv(me);
-  if (known && known.cover) cover.style.backgroundImage = "url(" + known.cover + ")";
-  cardNode.prepend(cover);
-  fetchAv(me).then((a) => { if (a.cover) cover.style.backgroundImage = "url(" + a.cover + ")"; });
-
   holder.replaceChildren(window.gebaAvatar(me, data.user.name, true));
-
   const oldBtn = cardNode.querySelector("label.btn");
   if (oldBtn) oldBtn.remove();
-  const tools = el("div", "row photo-tools");
-  tools.style.cssText = "justify-content:center;flex-wrap:wrap;margin-top:8px";
-  tools.append(
-    pickImage("📷 Photo de profil", 192, 192, 28000, true, async (url) => {
-      await saveAvatarField("photo", url);
-      data.user.photo = url;
-      save();
-      toast("Photo de profil changée. Vos amis la verront.");
-      renderProfile();
-      decorateComposer();
-    }),
-    pickImage("🖼️ Couverture", 720, 270, 80000, true, async (url) => {
-      await saveAvatarField("cover", url);
-      toast("Couverture changée. Vos amis la verront.");
-      renderProfile();
-    })
-  );
-  cardNode.append(tools);
 }
 
 const baseProfile = renderProfile;
@@ -679,7 +705,7 @@ onAuthStateChanged(auth, (user) => {
   avCache.clear();
   avPending.clear();
   me = user ? user.uid : null;
-  if (!me) { bar.hidden = true; return; }
+  if (!me) { bar.hidden = true; homeCard.hidden = true; return; }
   decorateComposer();
   fetchAv(me).then((a) => {
     if (a.photo && typeof data !== "undefined" && data.user && data.user.photo !== a.photo) {
@@ -687,7 +713,9 @@ onAuthStateChanged(auth, (user) => {
       save();
     }
     decorateComposer();
+    decorateHome();
   });
+  decorateHome();
   if (!$("view-home").hidden) refreshStories(false);
   else drawBar();
 });
@@ -696,6 +724,7 @@ onAuthStateChanged(auth, (user) => {
 const baseFeed = renderFeed;
 renderFeed = function () {
   baseFeed();
+  decorateHome();
   decorateComposer();
   refreshStories(false);
 };
