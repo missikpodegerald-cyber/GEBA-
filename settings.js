@@ -176,11 +176,7 @@ function renderSettings() {
   nodes.push(card("Supprimer mon compte", del));
 
   // 5. À propos
-  nodes.push(card("À propos",
-        el("p", "", "GEBA · Créé par MISSIKPODE Barbara Gérald"),
-        (() => { const p = el("p", "muted"); const a = el("a", "", "Règles, conditions d'utilisation et confidentialité"); a.href = "/conditions.html"; a.target = "_blank"; p.append(a); return p; })()
-    el("p", "muted", "Le règlement, les conditions d'utilisation et la politique de confidentialité seront ajoutés ici dès qu'ils seront rédigés.")
-  ));
+        <button data-view="profile"><span>⚙️</span>Paramètres</button>
 
   view.replaceChildren(...nodes);
 }
