@@ -174,9 +174,11 @@ function renderSettings() {
     }
   };
   nodes.push(card("Supprimer mon compte", del));
-
-  // 5. À propos
-        <button data-view="profile"><span>⚙️</span>Paramètres</button>
+nodes.push(card("À propos",
+  el("p", "", "GEBA · Créé par MISSIKPODE Barbara Gérald"),
+  el("p", "muted", "Version de test. Les groupes sont encore en démonstration. Les appels et les statuts de 24 h ne sont pas encore disponibles. Les vidéos sont limitées à 15 secondes."),
+  (() => { const p = el("p", "muted"); const a = el("a", "", "Règles, conditions d'utilisation et confidentialité"); a.href = "/conditions.html"; a.target = "_blank"; p.append(a); return p; })()
+));
 
   view.replaceChildren(...nodes);
 }
