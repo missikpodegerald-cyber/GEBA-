@@ -88,7 +88,7 @@ async function readPublic(n) {
     return snap.docs.map((d) => toPost(String(d.data().authorId || ""), d)).filter((p) => p.uid);
   } catch (error) {
     console.warn("Publications publiques indisponibles :", error.code || error.message);
-    publicProblem = true;
+        publicProblem = String(error.code || error.message || "erreur");
     return [];
   }
 }
