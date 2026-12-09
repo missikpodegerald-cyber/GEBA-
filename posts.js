@@ -417,7 +417,7 @@ function drawFeed() {
       : "Aucune publication pour l'instant. Publiez la première !"));
   }
   if (publicProblem && !loading) {
-    nodes.push(el("p", "muted", "Les publications des autres membres ne sont pas encore disponibles (réglage Firebase à terminer)."));
+        nodes.push(el("p", "muted", "Les publications des autres membres ne sont pas encore disponibles (réglage Firebase à terminer). Code : " + publicProblem));
   }
   sorted.slice(0, shown).forEach((p) => nodes.push(postCard(p)));
   if (sorted.length > shown || more) {
