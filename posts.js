@@ -1,7 +1,7 @@
 // =====================================================
-// GEBA - Vraies publications (Firestore) : vous et vos amis acceptés
+// GEBA - Vraies publications (Firestore) : publiques ou réservées aux amis
 // À charger APRÈS messaging.js (module).
-// Chaque publication : wall/{auteur}/posts/{id}
+// Chaque publication : wall/{auteur}/posts/{id}  (audience : "public" ou "friends")
 // J'aime : liste likedBy dans la publication. Commentaires : sous-collection.
 // Vidéos courtes : réduites dans le navigateur (15 s max, 2,5 Mo max), découpées en
 // parties wall/{auteur}/posts/{id}/parts/{0..4}, lues seulement quand on appuie sur « Lire ».
@@ -73,9 +73,33 @@ function toPost(uid, d) {
     id: d.id, uid, name: String(x.name || "Membre"), text: x.text || "", photo: x.photo || "",
     createdAt: msOf(x.createdAt), likedBy: Array.isArray(x.likedBy) ? x.likedBy : [],
     video: x.video && typeof x.video === "object" ? x.video : null,
-    poster: typeof x.poster === "string" ? x.poster : ""
+    poster: typeof x.poster === "string" ? x.poster : "",
+    audience: x.audience === "public" ? "public" : "friends"
   };
 }
+
+// Publications publiques de tous les membres (même non amis)
+let publicProblem = false;
+async function readPublic(n) {
+  try {
+    const snap = await fs.getDocs(fs.query(fs.collectionGroup(db, "posts"),
+      fs.where("audience", "==", "public"), fs.orderBy("createdAt", "desc"), fs.limit(n)));
+    publicProblem = false;
+    return snap.docs.map((d) => toPost(String(d.data().authorId || ""), d)).filter((p) => p.uid);
+  } catch (error) {
+    console.warn("Publications publiques indisponibles :", error.code || error.message);
+    publicProblem = true;
+    return [];
+  }
+}
+
+// Choix « Public / Amis » pour les nouvelles publications (Public par défaut)
+const audienceSel = document.createElement("select");
+audienceSel.setAttribute("aria-label", "Qui peut voir cette publication");
+[["public", "🌍 Public"], ["friends", "👥 Amis"]].forEach(([v, t]) => audienceSel.append(new Option(t, v)));
+try { audienceSel.value = localStorage.getItem("geba_audience") === "friends" ? "friends" : "public"; } catch (error) { /* ignoré */ }
+audienceSel.onchange = () => { try { localStorage.setItem("geba_audience", audienceSel.value); } catch (error) { /* ignoré */ } };
+const audience = () => (audienceSel.value === "friends" ? "friends" : "public");
 
 async function readWall(uid, n) {
   try {
@@ -93,11 +117,15 @@ async function loadFeed() {
   try {
     await ready();
     const friends = await friendList();
-    const lists = await Promise.all([me, ...friends].map((uid) => readWall(uid, perWall)));
+    const [lists, pub] = await Promise.all([
+      Promise.all([me, ...friends].map((uid) => readWall(uid, perWall))),
+      readPublic(Math.min(50, shown))
+    ]);
     if (mine !== session) return;
     posts = new Map();
     lists.flat().forEach((p) => posts.set(key(p), p));
-    more = lists.some((l) => l.length >= perWall);
+    pub.forEach((p) => posts.set(key(p), p));
+    more = lists.some((l) => l.length >= perWall) || pub.length >= shown;
     loadedAt = Date.now();
   } catch (error) {
     toast("Publications indisponibles : " + (error.code || error.message));
@@ -205,7 +233,7 @@ function commentBox(p) {
       input.value = "";
       draw();
     } catch (error) {
-      toast(error.code === "permission-denied" ? "Commentaire refusé : il faut être ami avec l'auteur." : "Commentaire impossible : " + (error.code || error.message));
+      toast(error.code === "permission-denied" ? "Commentaire refusé (règles Firebase à mettre à jour)." : "Commentaire impossible : " + (error.code || error.message));
     }
     send.disabled = false;
   };
@@ -294,7 +322,7 @@ function videoBlock(p) {
     } catch (error) {
       play.disabled = false;
       play.textContent = "▶ Réessayer";
-      toast(error.code === "permission-denied" ? "Vidéo indisponible : il faut être ami avec l'auteur." : "Vidéo indisponible : " + (error.code || error.message));
+      toast(error.code === "permission-denied" ? "Vidéo indisponible (publication réservée aux amis ou règles à mettre à jour)." : "Vidéo indisponible : " + (error.code || error.message));
     }
   };
   holder.append(play);
@@ -319,7 +347,7 @@ function postCard(p) {
   const head = el("div", "row");
   const info = el("div", "grow");
   info.append(el("strong", "", p.name), el("div", "muted", when(p.createdAt)));
-    head.append(window.gebaAvatar ? window.gebaAvatar(p.uid, p.name) : avatar({ name: p.name }), info);
+  head.append(window.gebaAvatar ? window.gebaAvatar(p.uid, p.name) : avatar({ name: p.name }), info);
   if (p.uid === me) {
     const del = el("button", "btn light", "🗑️");
     del.type = "button";
@@ -386,7 +414,10 @@ function drawFeed() {
   if (!sorted.length) {
     nodes.push(el("p", "muted", loading
       ? "Chargement des publications…"
-      : "Aucune publication pour l'instant. Publiez la première, ou ajoutez des amis dans Recherche : vous verrez ici leurs publications."));
+      : "Aucune publication pour l'instant. Publiez la première !"));
+  }
+  if (publicProblem && !loading) {
+    nodes.push(el("p", "muted", "Les publications des autres membres ne sont pas encore disponibles (réglage Firebase à terminer)."));
   }
   sorted.slice(0, shown).forEach((p) => nodes.push(postCard(p)));
   if (sorted.length > shown || more) {
@@ -490,13 +521,14 @@ $("post-form").onsubmit = async (event) => {
     const doc = { authorId: me, name, createdAt: fs.serverTimestamp(), likedBy: [] };
     if (text) doc.text = text;
     if (photo) doc.photo = photo;
+    doc.audience = audience();
     await fs.setDoc(ref, doc);
-    posts.set(me + "/" + ref.id, { id: ref.id, uid: me, name, text, photo, createdAt: Date.now(), likedBy: [] });
+    posts.set(me + "/" + ref.id, { id: ref.id, uid: me, name, text, photo, createdAt: Date.now(), likedBy: [], audience: doc.audience });
     photo = "";
     $("post-form").reset();
     $("post-preview").hidden = true;
     $("post-preview").removeAttribute("src");
-    toast("Publié. Vos amis peuvent le voir.");
+    toast(doc.audience === "public" ? "Publié. Tous les membres peuvent le voir." : "Publié. Vos amis peuvent le voir.");
     refreshViews();
   } catch (error) {
     toast(error.code === "permission-denied"
@@ -611,7 +643,7 @@ async function publishVideo(prepared, text) {
     batch.set(fs.doc(db, "wall", me, "posts", ref.id, "parts", String(i)), { i, data: data64.slice(i * PART, (i + 1) * PART) });
   }
   const post = {
-    authorId: me, name, createdAt: fs.serverTimestamp(), likedBy: [],
+    authorId: me, name, createdAt: fs.serverTimestamp(), likedBy: [], audience: audience(),
     video: { mime: prepared.mime, sec: prepared.sec, parts, size: prepared.blob.size }
   };
   if (prepared.poster) post.poster = prepared.poster;
@@ -620,7 +652,7 @@ async function publishVideo(prepared, text) {
   await batch.commit();
   posts.set(me + "/" + ref.id, {
     id: ref.id, uid: me, name, text, photo: "", createdAt: Date.now(), likedBy: [],
-    video: post.video, poster: prepared.poster
+    video: post.video, poster: prepared.poster, audience: post.audience
   });
   videoUrls.set(me + "/" + ref.id, URL.createObjectURL(prepared.blob));
 }
@@ -635,6 +667,7 @@ videoInput.hidden = true;
 const videoLabel = el("label", "btn light", "🎬 Vidéo");
 videoLabel.append(videoInput);
 $("post-photo").parentElement.after(videoLabel);
+videoLabel.after(audienceSel);
 
 const videoPanel = el("div", "card");
 videoPanel.hidden = true;
@@ -696,7 +729,7 @@ videoInput.onchange = async () => {
         await publishVideo(prepared, description.value.trim().slice(0, 300));
         URL.revokeObjectURL(previewUrl);
         closeVideoPanel();
-        toast("Vidéo publiée. Vos amis peuvent la regarder.");
+        toast(audience() === "public" ? "Vidéo publiée. Tous les membres peuvent la regarder." : "Vidéo publiée. Vos amis peuvent la regarder.");
         refreshViews();
       } catch (error) {
         go.disabled = false;
