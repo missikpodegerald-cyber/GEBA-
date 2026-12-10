@@ -1,39 +1,39 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-  < meta  name = "google-site-verification"  content = "FkSZ_xfbdmWJUd-4I7M7v2aLrQqGhffdO-p4LzwB0gU"  />
-  < meta  charset = "UTF-8" >
-  < meta  name = "viewport"  content = "width=device-width, initial-scale=1, viewport-fit=cover" >
-  < meta  name = "theme-color"  content = "#0f766e" >
-  < title > GEBA - Réseau social et emplois </ title >
-< meta  name = "description"  content = "GEBA : réseau social gratuit pour retrouver vos amis, discuter, publier des photos et des vidéos, partager des statuts de 24 h et trouver un emploi." >
-  < link  rel = "stylesheet"  href = "style.css" >
-</ tête >
-<corps>body>
+  <meta name="google-site-verification" content="FkSZ_xfbdmWJUd-4I7M7v2aLrQqGhffdO-p4LzwB0gU" />
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f766e">
+  <title>GEBA - Réseau social et emplois</title>
+<meta name="description" content="GEBA : réseau social gratuit pour retrouver vos amis, discuter, publier des photos et des vidéos, partager des statuts de 24 h et trouver un emploi.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
 
-  <!-- ÉCRAN DE CONNEXION / INSCRIPTION --><!-- ÉCRAN DE CONNEXION / INSCRIPTION -->
-  <main id="auth" class="auth" hidden><main id="auth" class="auth" hidden>
-    <div class="auth-card"><div class="auth-card">
-      <img src="logo.svg" alt="GEBA" width="220"><img src="logo.svg" alt="GEBA" width="220">
-      <p class="muted">Connectez-vous au monde.</p><p class="muted">Connectez-vous au monde.</p>
-            <p class="muted">Créé par MISSIKPODE Barbara Gérald</p><p class="muted">Créé par MISSIKPODE Barbara Gérald</p>
-      <p class="muted"><a href="conditions.html">Conditions d'utilisation et de confidentialité</a></p><p class="muted"><a href="conditions.html">Conditions d'utilisation et confidentialité</a></p>
+  <!-- ÉCRAN DE CONNEXION / INSCRIPTION -->
+  <main id="auth" class="auth" hidden>
+    <div class="auth-card">
+      <img src="logo.svg" alt="GEBA" width="220">
+      <p class="muted">Connectez-vous au monde.</p>
+            <p class="muted">Créé par MISSIKPODE Barbara Gérald</p>
+      <p class="muted"><a href="conditions.html">Conditions d'utilisation et confidentialité</a></p>
             <p class="demo">Créez un compte gratuit pour retrouver vos amis, publier et trouver un emploi. Choisissez un mot de passe que vous n'utilisez nulle part ailleurs.</p>
 
-      <div class="tabs"><div class="tabs">
-        <button type="button" id="tab-login" class="active">Connexion</button><button type="button" id="tab-login" class="active">Connexion</button>
-        <button type="button" id="tab-signup">Inscription</button><button type="button" id="tab-signup">Inscription</button>
-      </div></div>
+      <div class="tabs">
+        <button type="button" id="tab-login" class="active">Connexion</button>
+        <button type="button" id="tab-signup">Inscription</button>
+      </div>
 
-      <form id="auth-form"><form id="auth-form">
-        <input id="auth-name" type="text" placeholder="Nom complet" autocomplete="name" maxlength="50" hidden><input id="auth-name" type="text" placeholder="Nom complet" autocomplete="name" maxlength="50" hidden>
-        <input id="auth-email" type="email" placeholder="Adresse e-mail" autocomplete="email" required><input id="auth-email" type="email" placeholder="Adresse e-mail" autocomplete="email" required>
-        <input id="auth-password" type="password" placeholder="Mot de passe (6 caractères min.)" minlength="6" required><input id="auth-password" type="password" placeholder="Mot de passe (6 caractères min.)" minlength="6" required>
-        <p id="auth-error" class="error" role="alert"></p><p id="auth-error" class="error" role="alert"></p>
-        <button id="auth-submit" class="btn" type="submit">Se connecter</button><button id="auth-submit" class="btn" type="submit">Se connecter</button>
-      </form></form>
-    </div></div>
-  </main></main>
+      <form id="auth-form">
+        <input id="auth-name" type="text" placeholder="Nom complet" autocomplete="name" maxlength="50" hidden>
+        <input id="auth-email" type="email" placeholder="Adresse e-mail" autocomplete="email" required>
+        <input id="auth-password" type="password" placeholder="Mot de passe (6 caractères min.)" minlength="6" required>
+        <p id="auth-error" class="error" role="alert"></p>
+        <button id="auth-submit" class="btn" type="submit">Se connecter</button>
+      </form>
+    </div>
+  </main>
 
   <!-- APPLICATION -->
   <div id="app" hidden>
@@ -142,4 +142,4 @@
     <script type="module" src="status.js"></script>
   <script src="eye.js"></script>
 </body>
-  </html>
+</html>
