@@ -249,4 +249,4 @@ async function removeAccount(password) {
 
 // Texte de l'écran de connexion mis à jour (les amis, messages, publications et emplois sont réels)
 const demo = document.querySelector(".demo");
-if (demo) demo.textContent = "Les comptes, amis, messages, publications et emplois sont réels. Seuls les groupes sont encore en démonstration.";
+if (demo) demo.textContent = "Créez un compte gratuit pour retrouver vos amis, publier et trouver un emploi. Choisissez un mot de passe que vous n'utilisez nulle part ailleurs.";
