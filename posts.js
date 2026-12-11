@@ -769,3 +769,4 @@ onAuthStateChanged(auth, (user) => {
 });
 
 if (typeof data !== "undefined" && data.loggedIn) drawFeed();
+import("./moderation.js").catch((error) => console.warn("Signalements indisponibles :", error.message));
