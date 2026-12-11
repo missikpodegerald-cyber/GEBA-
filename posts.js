@@ -384,7 +384,8 @@ function postCard(p) {
   send.type = "button";
   send.onclick = () => share(p);
   actions.style.flexWrap = "wrap";
-  actions.append(like, talk, send);
+    actions.append(like, talk, send);
+  if (window.gebaMod && p.uid !== me) actions.append(...window.gebaMod.buttons(p));
   card.append(actions);
 
   let box = null;
