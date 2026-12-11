@@ -405,7 +405,7 @@ function postCard(p) {
 function drawFeed() {
   const feed = $("feed");
   if (!me) return feed.replaceChildren(el("p", "muted", "Connexion en cours…"));
-  const sorted = [...posts.values()].sort((a, b) => b.createdAt - a.createdAt);
+    const sorted = [...posts.values()].filter((p) => !(window.gebaMod && window.gebaMod.isBlocked(p.uid))).sort((a, b) => b.createdAt - a.createdAt);
   const nodes = [];
   const refresh = el("button", "btn light", loading ? "Actualisation…" : "↻ Actualiser");
   refresh.type = "button";
