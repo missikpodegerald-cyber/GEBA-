@@ -179,6 +179,7 @@ async function toggleLike(p, button) {
   try {
     await ready();
     await fs.updateDoc(fs.doc(db, "wall", p.uid, "posts", p.id), { likedBy: had ? fs.arrayRemove(me) : fs.arrayUnion(me) });
+        if (!had && window.gebaNotifs) window.gebaNotifs.like(p);
   } catch (error) {
     p.likedBy = had ? [...p.likedBy, me] : p.likedBy.filter((u) => u !== me);
     paint();
