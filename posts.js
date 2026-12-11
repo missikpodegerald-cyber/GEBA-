@@ -231,6 +231,7 @@ function commentBox(p) {
       const ref = fs.doc(fs.collection(db, "wall", p.uid, "posts", p.id, "comments"));
       await fs.setDoc(ref, { from: me, name, text, createdAt: fs.serverTimestamp() });
       comments.set(key(p), [...(comments.get(key(p)) || []), { id: ref.id, from: me, name, text }]);
+            if (window.gebaNotifs) window.gebaNotifs.comment(p, text);
       input.value = "";
       draw();
     } catch (error) {
