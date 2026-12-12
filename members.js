@@ -177,6 +177,7 @@ async function loadRequests() {
   const lists = await Promise.all(["from", "to"].map((side) =>
     getDocs(query(collection(db, "requests"), where(side, "==", me)))));
   requests = lists.flatMap((list) => list.docs.map((d) => ({ id: d.id, ...d.data() })));
+    if (window.gebaAlerts) requests.filter((r) => r.status === "pending" && r.to === me).forEach((r) => window.gebaAlerts.request(r.id, r.from, r.message));
 }
 
 async function load() {
