@@ -389,9 +389,13 @@ function renderProfile() {
 
 $("profile-form").onsubmit = (event) => {
   event.preventDefault();
-  const name = $("profile-name").value.trim();
-  if (!name) return toast("Le nom est obligatoire.");
-  data.user.name = name;
+    const first = $("profile-first").value.trim();
+  const last = $("profile-name").value.trim();
+  if (!last && !first) return toast("Le nom est obligatoire.");
+  data.user.firstName = first;
+  data.user.lastName = last;
+  data.user.name = (first + " " + last).trim().slice(0, 50);
+  data.user.profileSynced = true;
   data.user.country = $("profile-country").value.trim();
   data.user.bio = $("profile-bio").value.trim();
   save();
