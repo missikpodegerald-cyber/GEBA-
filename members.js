@@ -1,7 +1,7 @@
 // GEBA - Membres et vraies demandes d'ami (Firestore)
 import { getApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
-import { getFirestore, doc, setDoc, updateDoc, deleteDoc, collection, getDocs, query, where, limit }
+import { getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, query, where, limit }
   from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore-lite.js";
 
 const auth = getAuth(getApp());
@@ -15,14 +15,34 @@ let inviteDraft = "";  // texte en cours d'écriture
 const box = el("div");
 $("search-input").after(box);
 
-// Profil public : nom et pays seulement (jamais l'e-mail)
+// Profil public : nom, prénom, pays et biographie (jamais l'e-mail ni le téléphone)
 async function publish() {
   const user = auth.currentUser;
   if (!user || !data.user || data.uid !== user.uid) return;
-  await setDoc(doc(db, "users", user.uid), {
-    name: data.user.name.slice(0, 50),
-    country: (data.user.country || "").slice(0, 50)
-  });
+  const u = data.user;
+  // Première synchronisation sur cet appareil : on reprend d'abord ce qui est déjà sur le serveur
+  if (!u.profileSynced) {
+    try {
+      const snap = await getDoc(doc(db, "users", user.uid));
+      if (snap.exists()) {
+        const s = snap.data();
+        if (typeof s.firstName === "string") u.firstName = s.firstName;
+        if (typeof s.lastName === "string") u.lastName = s.lastName;
+        if (typeof s.bio === "string") u.bio = s.bio;
+        if (typeof s.country === "string" && !u.country) u.country = s.country;
+      }
+      u.profileSynced = true;
+      if (typeof save === "function") save();
+    } catch (error) { /* on publie quand même */ }
+  }
+  const out = {
+    name: String(u.name || "Membre").slice(0, 50),
+    country: (u.country || "").slice(0, 50)
+  };
+  if (typeof u.firstName === "string") out.firstName = u.firstName.slice(0, 50);
+  if (typeof u.lastName === "string") out.lastName = u.lastName.slice(0, 50);
+  if (typeof u.bio === "string") out.bio = u.bio.slice(0, 200);
+  await setDoc(doc(db, "users", user.uid), out);
 }
 
 // La demande entre moi et un autre membre (s'il y en a une)
@@ -54,6 +74,7 @@ function memberCard(m) {
   const head = el("div", "row");
   const info = el("div", "grow");
   info.append(el("strong", "", m.name), el("div", "muted", m.country || "Membre de GEBA"));
+  if (m.bio) info.append(el("div", "muted", m.bio));
   head.append(avatar(m), info);
 
   const actions = el("div", "row");
@@ -166,7 +187,7 @@ async function load() {
     const result = await getDocs(query(collection(db, "users"), limit(200)));
     members = result.docs
       .filter((d) => d.id !== auth.currentUser.uid)
-      .map((d) => ({ id: d.id, name: String(d.data().name || "Membre"), country: String(d.data().country || "") }));
+      .map((d) => ({ id: d.id, name: String(d.data().name || "Membre"), country: String(d.data().country || ""), bio: String(d.data().bio || "") }));
     await loadRequests();
     message = "";
   } catch (error) {
