@@ -372,9 +372,14 @@ function renderProfile() {
   $("profile-avatar").replaceChildren(avatar(u, true));
   $("profile-title").textContent = u.name;
   $("profile-email").textContent = u.email;
-  $("profile-name").value = u.name;
+    const parts = String(u.name || "").trim().split(/\s+/);
+  const hasSplit = typeof u.firstName === "string";
+  $("profile-first").value = hasSplit ? u.firstName : (parts.length > 1 ? parts[0] : "");
+  $("profile-name").value = hasSplit ? (u.lastName || "") : (parts.length > 1 ? parts.slice(1).join(" ") : u.name);
   $("profile-country").value = u.country;
-  $("profile-bio").value = u.bio;
+  $("profile-bio").value = u.bio || "";
+  
+  
 
   const mine = data.posts.filter((p) => p.authorId === "me");
   $("my-posts").replaceChildren(
