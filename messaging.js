@@ -194,6 +194,7 @@ async function start() {
           next.set(d.id, { id: d.id, other, lastText: c.lastText, lastFrom: c.lastFrom, lastAt: c.lastAt, seen: c.seen || {} });
         }
         chats = next;
+                if (window.gebaAlerts) next.forEach((c) => { if (c.lastFrom && c.lastFrom !== me && ms(c.lastAt) > (ms(c.seen && c.seen[me]) || 0) && !(openUid === c.other && !$("view-messages").hidden)) window.gebaAlerts.message(c.id, c.other, names.get(c.other) || "Un membre", ms(c.lastAt)); });
         updateBadge();
         if (!openUid && !$("view-messages").hidden) drawList();
         if (openUid) markSeen();
