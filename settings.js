@@ -137,6 +137,42 @@ function renderSettings() {
   privacy[3].style.marginTop = "6px";
   nodes.push(card("Confidentialité", ...privacy));
 
+  // 2b. Mes réglages de confidentialité
+  const pick = (label, current, options, onChange) => {
+    const wrap = el("label", "");
+    wrap.style.cssText = "display:block;margin-top:12px";
+    wrap.append(el("div", "", label));
+    const sel = el("select");
+    sel.setAttribute("aria-label", label);
+    options.forEach(([v, t]) => sel.append(new Option(t, v)));
+    sel.value = current;
+    sel.onchange = () => onChange(sel.value);
+    wrap.append(sel);
+    return wrap;
+  };
+  const saved = () => {
+    save();
+    if (window.gebaPublish) window.gebaPublish();
+    toast("Réglage enregistré.");
+  };
+  let audienceNow = "public";
+  try { audienceNow = localStorage.getItem("geba_audience") === "friends" ? "friends" : "public"; } catch (error) { /* ignoré */ }
+  nodes.push(card("Mes réglages de confidentialité",
+    pick("Ma biographie est visible par", data.user.bioPrivate ? "me" : "all",
+      [["all", "Tous les membres"], ["me", "Moi seul"]], (v) => { data.user.bioPrivate = v === "me"; saved(); }),
+    el("p", "muted", "« Moi seul » : la biographie n'est plus publiée sur le serveur. Elle reste enregistrée seulement sur cet appareil."),
+    pick("Apparaître dans la recherche", data.user.hidden ? "no" : "yes",
+      [["yes", "Oui"], ["no", "Non"]], (v) => { data.user.hidden = v === "no"; saved(); }),
+    el("p", "muted", "« Non » : les autres membres ne vous voient plus dans la liste Recherche. Vos amis et vos demandes en cours ne changent pas."),
+    pick("Mes nouvelles publications sont", audienceNow,
+      [["public", "🌍 Publiques"], ["friends", "👥 Pour mes amis"]], (v) => {
+        try { localStorage.setItem("geba_audience", v); } catch (error) { /* ignoré */ }
+        const composer = document.querySelector('select[aria-label="Qui peut voir cette publication"]');
+        if (composer) composer.value = v;
+        toast("Réglage enregistré.");
+      })
+  ));
+
   // 3. Apparence
   const row = el("div", "row");
   const current = readTheme();
