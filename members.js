@@ -29,6 +29,8 @@ async function publish() {
         if (typeof s.firstName === "string") u.firstName = s.firstName;
         if (typeof s.lastName === "string") u.lastName = s.lastName;
         if (typeof s.bio === "string") u.bio = s.bio;
+        u.hidden = s.hidden === true;
+        u.bioPrivate = s.bioPrivate === true;
         if (typeof s.country === "string" && !u.country) u.country = s.country;
       }
       u.profileSynced = true;
@@ -41,9 +43,14 @@ async function publish() {
   };
   if (typeof u.firstName === "string") out.firstName = u.firstName.slice(0, 50);
   if (typeof u.lastName === "string") out.lastName = u.lastName.slice(0, 50);
-  if (typeof u.bio === "string") out.bio = u.bio.slice(0, 200);
+  if (typeof u.bio === "string" && !u.bioPrivate) out.bio = u.bio.slice(0, 200);
+  if (u.bioPrivate === true) out.bioPrivate = true;
+  if (u.hidden === true) out.hidden = true;
   await setDoc(doc(db, "users", user.uid), out);
 }
+
+// Utilisé par Paramètres > Confidentialité pour publier tout de suite un changement
+window.gebaPublish = () => publish().catch(() => {});
 
 // La demande entre moi et un autre membre (s'il y en a une)
 const requestWith = (id) => requests.find((r) => r.from === id || r.to === id);
@@ -159,6 +166,7 @@ function draw() {
   };
   const cards = members
         .filter((m) => (requestWith(m.id) || {}).status !== "accepted")
+    .filter((m) => !m.hidden || requestWith(m.id))
     .filter((m) => (m.name + " " + m.country).toLowerCase().includes(q))
     .sort((a, b) => rank(a) - rank(b))
     .map(memberCard);
@@ -188,7 +196,7 @@ async function load() {
     const result = await getDocs(query(collection(db, "users"), limit(200)));
     members = result.docs
       .filter((d) => d.id !== auth.currentUser.uid)
-      .map((d) => ({ id: d.id, name: String(d.data().name || "Membre"), country: String(d.data().country || ""), bio: String(d.data().bio || "") }));
+      .map((d) => ({ id: d.id, name: String(d.data().name || "Membre"), country: String(d.data().country || ""), bio: String(d.data().bio || ""), hidden: d.data().hidden === true }));
     await loadRequests();
     message = "";
   } catch (error) {
