@@ -122,4 +122,4 @@ forgot.onclick = async () => {
 $("auth-form").append(forgot);
 
 document.querySelector(".demo").textContent =
-  "Les comptes sont réels. Les publications, amis et messages sont encore en démonstration.";
+    "Créez un compte gratuit pour retrouver vos amis, publier et trouver un emploi.";
