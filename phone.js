@@ -1,4 +1,4 @@
-// GEBA - Numéro de téléphone obligatoire, e-mail facultatif (sans SMS)
+// GEBA - Inscription par numéro (code WhatsApp) ou par e-mail (lien) — pas de SMS
 // À charger après clean.js et avant firebase.js
 
 const PHONE_DOMAIN = "@tel.geba-app.pages.dev";
@@ -23,11 +23,33 @@ const phoneHelp = el("div", "muted", "Avec l'indicatif du pays. Bénin : +229 01
 phoneHelp.style.marginBottom = "10px";
 $("auth-email").before(phoneHelp);
 const contactEmail = phoneInput("email", "Adresse e-mail (facultatif)");
+
+// Inscription : par numéro (code WhatsApp) ou par adresse e-mail (lien de confirmation)
+let signupMethod = "phone";
+const methodBox = el("div", "row");
+methodBox.style.cssText = "gap:8px;margin-bottom:10px";
+const methodPhone = el("button", "btn", "📱 Avec mon numéro");
+const methodMail = el("button", "btn light", "✉️ Avec mon e-mail");
+[methodPhone, methodMail].forEach((b) => { b.type = "button"; b.style.flex = "1"; });
+methodBox.append(methodPhone, methodMail);
+loginId.before(methodBox);
+const methodNote = el("div", "muted");
+methodNote.style.marginBottom = "10px";
+methodBox.after(methodNote);
+function pickMethod(m) {
+  signupMethod = m;
+  methodPhone.className = "btn" + (m === "phone" ? "" : " light");
+  methodMail.className = "btn" + (m === "email" ? "" : " light");
+  setAuthMode(authMode);
+}
+methodPhone.onclick = () => pickMethod("phone");
+methodMail.onclick = () => pickMethod("email");
 loginId.required = true;
 loginId.autocomplete = "username";
 
 // Firebase reçoit un identifiant technique construit à partir du numéro
 function syncId() {
+  if (authMode === "signup" && signupMethod === "email") { loginId.setCustomValidity(""); return; }
   const value = loginId.value.trim();
   const isEmail = authMode === "login" && value.includes("@"); // anciens comptes
   const phone = cleanPhone(value);
@@ -50,10 +72,19 @@ const modeBefore = setAuthMode;
 setAuthMode = function (mode) {
   modeBefore(mode);
   const signup = mode === "signup";
-  $("auth-email").hidden = true;
-  $("auth-email").required = false;
-  contactEmail.hidden = !signup;
-  phoneHelp.hidden = !signup;
+  const mail = signup && signupMethod === "email";
+  $("auth-email").hidden = !mail;
+  $("auth-email").required = mail;
+  $("auth-email").placeholder = "Adresse e-mail (un lien de confirmation vous sera envoyé)";
+  loginId.hidden = mail;
+  loginId.required = !mail;
+  methodBox.hidden = !signup;
+  methodNote.hidden = !signup;
+  methodNote.textContent = mail
+    ? "(à valider avec un lien envoyé par e-mail)"
+    : "(à valider avec un code de vérification sur WhatsApp)";
+  contactEmail.hidden = !signup || mail;
+  phoneHelp.hidden = !signup || mail;
   loginId.placeholder = signup ? "Numéro de téléphone (+229…)" : "Numéro de téléphone ou e-mail";
   syncId();
 };
@@ -89,7 +120,7 @@ $("auth-form").addEventListener("click", (event) => {
 new MutationObserver(() => {
   const box = $("auth-error");
   const text = box.textContent;
-  if (loginId.value.includes("@")) return;
+  if (loginId.value.includes("@") || (authMode === "signup" && signupMethod === "email")) return;
   if (text.startsWith("Cet e-mail a déjà")) box.textContent = "Ce numéro a déjà un compte. Utilisez « Connexion ».";
   if (text.startsWith("E-mail ou mot de passe")) box.textContent = "Numéro ou mot de passe incorrect.";
 }).observe($("auth-error"), { childList: true });
