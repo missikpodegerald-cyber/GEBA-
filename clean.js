@@ -107,7 +107,7 @@ start = function () {
   save();
   demoStart();
   document.querySelector(".demo").textContent =
-    "Version d'essai : publications, groupes et emplois restent sur votre téléphone.";
+    "Créez un compte gratuit pour retrouver vos amis, publier et trouver un emploi.";
 };
 
 start();
