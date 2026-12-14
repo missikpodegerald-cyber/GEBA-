@@ -4,4 +4,7 @@
     <loc>https://geba-app.pages.dev/</loc>
     <changefreq>weekly</changefreq>
   </url>
+  <url>
+    <loc>https://geba-app.pages.dev/apropos.html</loc>
+  </url>
 </urlset>
