@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Test de connexion Supabase - GEBA</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="card" style="max-width:560px;margin:24px auto;padding:20px;line-height:1.6">
+    <h1>Test Supabase</h1>
+    <p class="muted">Page technique, non liée à l'application. Elle vérifie que GEBA joint bien Supabase.</p>
+    <button id="go" class="btn" type="button" style="margin-top:12px">Tester la connexion</button>
+    <pre id="out" style="margin-top:16px;white-space:pre-wrap"></pre>
+  </main>
+  <script type="module">
+    import { SUPABASE_URL, SUPABASE_KEY } from "./supabase-config.js";
+    const out = document.getElementById("out");
+    const log = (t) => { out.textContent += t + "\n"; };
+    document.getElementById("go").onclick = async () => {
+      out.textContent = "";
+      try {
+        const r = await fetch(SUPABASE_URL + "/auth/v1/health", { headers: { apikey: SUPABASE_KEY } });
+        const j = await r.json().catch(() => ({}));
+        log((r.ok ? "OK" : "ECHEC") + " : service de connexion (HTTP " + r.status + ")");
+        if (j.name) log("Service : " + j.name);
+        const s = await fetch(SUPABASE_URL + "/auth/v1/settings", { headers: { apikey: SUPABASE_KEY } });
+        const sj = await s.json().catch(() => ({}));
+        if (sj.external) log("E-mail activé : " + (sj.external.email === true) + " · confirmation d'e-mail exigée : " + (sj.mailer_autoconfirm !== true));
+      } catch (e) {
+        log("ECHEC : " + e.message);
+      }
+    };
+  </script>
+</body>
+</html>
