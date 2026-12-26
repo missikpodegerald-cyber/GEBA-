@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Essai connexion Supabase - GEBA</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="auth-card" style="max-width:480px;margin:24px auto;padding:20px">
+    <h1>Essai de connexion</h1>
+    <p class="muted">Page d'essai séparée de l'application. Les membres actuels ne sont pas concernés.</p>
+
+    <section id="guest">
+      <div class="tabs">
+        <button type="button" id="tab-login" class="active">Connexion</button>
+        <button type="button" id="tab-signup">Inscription</button>
+      </div>
+      <form id="form">
+        <input id="name" type="text" placeholder="Nom complet" autocomplete="name" maxlength="50" hidden>
+        <input id="email" type="email" placeholder="Adresse e-mail" autocomplete="email" required>
+        <input id="password" type="password" placeholder="Mot de passe (6 caractères min.)" minlength="6" autocomplete="current-password" required>
+        <p id="error" class="error" role="alert"></p>
+        <p id="info" class="muted" role="status"></p>
+        <button id="submit" class="btn" type="submit">Se connecter</button>
+        <button id="forgot" class="btn light" type="button" style="margin-top:10px">Mot de passe oublié ?</button>
+      </form>
+    </section>
+
+    <section id="recovery" hidden>
+      <h2>Nouveau mot de passe</h2>
+      <form id="recovery-form">
+        <input id="new-password" type="password" placeholder="Nouveau mot de passe (6 caractères min.)" minlength="6" autocomplete="new-password" required>
+        <p id="recovery-error" class="error" role="alert"></p>
+        <button class="btn" type="submit">Enregistrer</button>
+      </form>
+    </section>
+
+    <section id="member" hidden>
+      <h2 id="hello"></h2>
+      <p id="detail" class="muted"></p>
+      <button id="logout" class="btn light" type="button">Se déconnecter</button>
+    </section>
+  </main>
+
+  <script type="module">
+    import { signUp, signIn, signOut, resetPassword, setNewPassword, ensureProfile, onAuth, errorText } from "./supabase-auth.js";
+    const $ = (id) => document.getElementById(id);
+    const back = location.origin + location.pathname;
+    let mode = "login";
+
+    function setMode(m) {
+      mode = m;
+      const signup = m === "signup";
+      $("name").hidden = !signup;
+      $("name").required = signup;
+      $("tab-signup").classList.toggle("active", signup);
+      $("tab-login").classList.toggle("active", !signup);
+      $("submit").textContent = signup ? "Créer mon compte" : "Se connecter";
+      $("password").autocomplete = signup ? "new-password" : "current-password";
+      $("error").textContent = "";
+      $("info").textContent = "";
+    }
+    $("tab-login").onclick = () => setMode("login");
+    $("tab-signup").onclick = () => setMode("signup");
+
+    $("form").onsubmit = async (event) => {
+      event.preventDefault();
+      $("error").textContent = "";
+      $("info").textContent = "";
+      $("submit").disabled = true;
+      try {
+        const email = $("email").value.trim();
+        const password = $("password").value;
+        if (mode === "signup") {
+          const name = $("name").value.trim();
+          if (!name) { $("error").textContent = "Entrez votre nom."; return; }
+          await signUp(name, email, password, back);
+          $("info").textContent = "Compte créé. Ouvrez le lien envoyé à " + email + " (regardez aussi les spams), puis revenez vous connecter.";
+          $("form").reset();
+        } else {
+          await signIn(email, password);
+        }
+      } catch (error) {
+        $("error").textContent = errorText(error);
+      } finally {
+        $("submit").disabled = false;
+      }
+    };
+
+    $("forgot").onclick = async () => {
+      const email = $("email").value.trim();
+      $("error").textContent = "";
+      $("info").textContent = "";
+      if (!email) { $("error").textContent = "Écrivez d'abord votre e-mail."; return; }
+      try {
+        await resetPassword(email, back);
+        $("info").textContent = "Si un compte existe, un e-mail a été envoyé.";
+      } catch (error) {
+        $("error").textContent = errorText(error);
+      }
+    };
+
+    $("recovery-form").onsubmit = async (event) => {
+      event.preventDefault();
+      $("recovery-error").textContent = "";
+      try {
+        await setNewPassword($("new-password").value);
+        $("recovery").hidden = true;
+        $("new-password").value = "";
+        await show((await (await import("./supabase-auth.js")).sb.auth.getSession()).data.session);
+      } catch (error) {
+        $("recovery-error").textContent = errorText(error);
+      }
+    };
+
+    $("logout").onclick = () => signOut().catch((e) => { $("detail").textContent = errorText(e); });
+
+    async function show(session) {
+      const user = session && session.user;
+      $("guest").hidden = !!user;
+      $("member").hidden = !user;
+      if (!user) return;
+      $("hello").textContent = "Connecté";
+      $("detail").textContent = user.email;
+      try {
+        const profile = await ensureProfile(user);
+        $("hello").textContent = "Bienvenue, " + profile.name + " !";
+      } catch (error) {
+        $("detail").textContent = user.email + " · profil indisponible : " + (error.code || error.message);
+      }
+    }
+
+    onAuth((event, session) => {
+      if (event === "PASSWORD_RECOVERY") {
+        $("guest").hidden = true;
+        $("member").hidden = true;
+        $("recovery").hidden = false;
+        return;
+      }
+      if (!$("recovery").hidden) return;
+      show(session);
+    });
+  </script>
+</body>
+</html>
