@@ -52,14 +52,21 @@
   <div id="app" hidden>
     <header class="topbar">
     <img src="logo.svg" alt="GEBA" width="98" height="40">
+    <div class="topbtns">
+      <button type="button" id="top-new" aria-label="Publier">＋</button>
+      <button type="button" id="top-search" aria-label="Rechercher">🔍</button>
+      <button type="button" id="top-menu" aria-label="Menu et paramètres">☰</button>
+    </div>
     </header>
 
     <nav class="nav">
-      <button data-view="home"><span>🏠</span>Accueil</button>
-      <button data-view="search"><span>🔍</span>Recherche</button>
+      <button data-view="home" id="nav-home"><span>🏠</span>Accueil</button>
+      <button data-view="search" id="nav-search"><span>🔍</span>Recherche</button>
+      <button data-view="search" id="nav-friends"><span>👥</span>Amis</button>
       <button data-view="messages"><span>💬</span>Messages</button>
       <button data-view="notifications"><span>🔔</span>Alertes<em id="badge" hidden></em></button>
             <button data-view="profile"><span>⚙️</span>Paramètres</button>
+      <button data-view="market" id="nav-market"><span>🛍️</span>Vendre</button>
     </nav>
 
     <main class="content">
@@ -104,6 +111,15 @@
       </section>
 
       <!-- Notifications -->
+      <!-- Vendre (bientôt) -->
+      <section id="view-market" class="view" hidden>
+        <h2>Vendre</h2>
+        <div class="card">
+          <strong>🛍️ Bientôt disponible</strong>
+          <p class="muted">L'espace vendeurs arrive. Les vendeurs devront avoir un compte vérifié pour protéger les acheteurs contre les faux comptes.</p>
+        </div>
+      </section>
+
       <section id="view-notifications" class="view" hidden>
         <h2>Notifications</h2>
         <div id="notifications"></div>
@@ -161,5 +177,6 @@
       <script type="module" src="groupes.js"></script>
       <script type="module" src="verify.js"></script>
   <script src="eye.js"></script>
+  <script src="layout.js"></script>
 </body>
 </html>

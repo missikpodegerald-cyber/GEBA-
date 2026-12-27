@@ -207,3 +207,49 @@ button { font: inherit; cursor: pointer; color: inherit; }
   .content { padding-bottom: 24px; margin-left: max(220px, calc(50% - 300px)); margin-right: 20px; }
   .toast { bottom: 24px; }
 }
+
+/* ===== Disposition type réseau social (téléphone) ===== */
+.topbtns { display: none; }
+#nav-friends { display: none; }
+@media (max-width: 799px) {
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 56px;
+    padding: 0 12px;
+    box-sizing: border-box;
+  }
+  .topbtns { display: flex; gap: 8px; }
+  .topbtns button {
+    width: 40px;
+    height: 40px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--border);
+    color: var(--text);
+    font-size: 1.15rem;
+    line-height: 1;
+  }
+  .nav {
+    position: sticky;
+    top: 56px;
+    bottom: auto;
+    border-top: 0;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 0;
+  }
+  .nav button { font-size: 0; padding: 10px 2px; border-bottom: 3px solid transparent; }
+  .nav button span { font-size: 1.45rem; }
+  .nav button.active { border-bottom-color: var(--primary); }
+  .nav em { font-size: .68rem; color: #fff; padding: 0 4px; text-align: center; font-style: normal; line-height: 18px; }
+  #nav-search, .nav button[data-view="profile"] { display: none; }
+  #nav-friends { display: flex; }
+  #nav-home { order: 1; }
+  #nav-friends { order: 2; }
+  .nav button[data-view="messages"] { order: 3; }
+  .nav button[data-view="jobs"] { order: 4; }
+  .nav button[data-view="notifications"] { order: 5; }
+  #nav-market { order: 6; }
+  .content { padding-bottom: 24px; }
+}
