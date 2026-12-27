@@ -115,7 +115,11 @@
         <div class="card"><div class="row-form"><h2 style="flex:1;margin:0">Alertes</h2><button type="button" class="chip" data-act="clear-alerts">Tout effacer</button></div>
           <p class="muted small">Vos alertes restent ici jusqu'à ce que vous les effaciez.</p><div id="alert-list"></div></div>
       </section>
-      <section id="v-market" class="view soon" hidden><h2>🛍️ Vendre</h2><p>Bientôt disponible : l'espace des vendeurs, avec des comptes vérifiés.</p></section>
+      <section id="v-market" class="view" hidden>
+        <div id="mk-top"></div>
+        <div id="mk-list"></div>
+        <button id="mk-more" type="button" class="btn light" data-act="more" hidden>Voir plus</button>
+      </section>
 
       <section id="v-menu" class="view" hidden>
         <h1 class="page-title">Menu</h1>
@@ -136,6 +140,7 @@
         <details class="card"><summary>❓ Aide et assistance</summary>
           <p><a href="../conditions.html">Conditions d'utilisation</a></p>
         </details>
+        <details id="admin-card" class="card" hidden><summary>🛡️ Administration</summary><div id="admin-body"></div></details>
         <button type="button" class="btn light" data-act="logout">🚪 Déconnexion</button>
       </section>
 

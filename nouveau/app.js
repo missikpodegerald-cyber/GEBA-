@@ -8,6 +8,7 @@ import * as F from "../supabase-posts.js";
 import { initEmplois, openEmplois } from "./emplois.js";
 import { initSocial, openMessages, openAlerts, refreshMessageBadge, refreshAlertBadge, stopSocial } from "./social.js";
 import * as C from "../supabase-chat.js";
+import { initVendre, openVendre, checkAdmin } from "./vendre.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -52,6 +53,7 @@ function go(name) {
   if (name === "jobs") openEmplois();
   if (name === "messages") safe(openMessages);
   if (name === "alerts") safe(openAlerts);
+  if (name === "market") safe(openVendre);
 }
 
 function setBasic(v) {
@@ -327,6 +329,7 @@ document.addEventListener("click", (ev) => {
 
 function setBadge(id, n) { const el = $(id); el.hidden = !n; el.textContent = n > 9 ? "9+" : n; }
 initEmplois({ me: () => me, profile: () => profile, safe, say, esc, when });
+initVendre({ me: () => me, profile: () => profile, basic: () => basic, safe, say, esc, when, shrink: (f) => P.shrinkImage(f, 900, 120000) });
 initSocial({ me: () => me, profile: () => profile, safe, say, esc, when, photos: () => photos, ava, setBadge });
 
 // ---------- Démarrage ----------
@@ -346,6 +349,7 @@ async function start(session) {
     await refreshFriends();
     const beat = () => P.pingPresence(me.id).catch(() => {});
     beat();
+    checkAdmin().catch(() => {});
     const badges = () => { refreshMessageBadge().catch(() => {}); if (view !== "alerts") refreshAlertBadge().catch(() => {}); };
     badges();
     timers.push(setInterval(beat, 60000), setInterval(() => refreshFriends().catch(() => {}), 30000), setInterval(badges, 20000));

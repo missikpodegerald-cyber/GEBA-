@@ -131,3 +131,8 @@ form.stack input, form.stack textarea, form.stack select { margin:4px 0; }
 .alert-item:first-child { border-top:0; }
 .alert-item .grow { flex:1; min-width:0; }
 .alert-item.new { background:rgba(15,118,110,.08); border-radius:10px; padding-left:8px; padding-right:8px; }
+
+#mk-filter { margin:0 0 12px; }
+input[type=number], input[type=tel] { width:100%; padding:11px 12px; margin:6px 0; border:1px solid var(--line); border-radius:10px; background:var(--card); color:var(--text); font:inherit; }
+a.chip { text-decoration:none; }
+#admin-body h3 { margin:12px 0 4px; font-size:1rem; }
