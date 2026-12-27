@@ -86,7 +86,18 @@
         <div class="card"><h2>Demandes envoyées</h2><div id="outgoing"></div></div>
       </section>
 
-      <section id="v-messages" class="view soon" hidden><h2>💬 Messages</h2><p>La messagerie, avec les amis en ligne (point vert) et « vu », arrive à une prochaine étape.</p></section>
+      <section id="v-messages" class="view" hidden>
+        <div id="msg-list-pane">
+          <div class="card"><h2>Amis en ligne</h2><div id="online-strip" class="strip"></div></div>
+          <div class="card"><h2>Discussions</h2><div id="chat-list"></div></div>
+          <div class="card"><h2>Écrire à un ami</h2><div id="chat-friends"></div></div>
+        </div>
+        <div id="msg-chat-pane" hidden>
+          <div class="chat-head"><button type="button" class="chip" data-act="chat-back">← Retour</button><b id="chat-title"></b></div>
+          <div id="chat-box" class="chat-box"></div>
+          <form id="chat-form" class="row-form chat-form"><input id="chat-input" type="text" maxlength="500" placeholder="Écrire un message" autocomplete="off" required><button class="btn small" type="submit">Envoyer</button></form>
+        </div>
+      </section>
       <section id="v-jobs" class="view" hidden>
         <div class="subtabs" id="j-tabs">
           <button type="button" class="chip on" data-jt="offers">Offres</button>
@@ -100,7 +111,10 @@
         <div id="j-mine" class="jpane" hidden></div>
         <div id="j-own" class="jpane" hidden></div>
       </section>
-      <section id="v-alerts" class="view soon" hidden><h2>🔔 Alertes</h2><p>Les notifications, qui resteront jusqu'à ce que vous les supprimiez, arrivent à une prochaine étape.</p></section>
+      <section id="v-alerts" class="view" hidden>
+        <div class="card"><div class="row-form"><h2 style="flex:1;margin:0">Alertes</h2><button type="button" class="chip" data-act="clear-alerts">Tout effacer</button></div>
+          <p class="muted small">Vos alertes restent ici jusqu'à ce que vous les effaciez.</p><div id="alert-list"></div></div>
+      </section>
       <section id="v-market" class="view soon" hidden><h2>🛍️ Vendre</h2><p>Bientôt disponible : l'espace des vendeurs, avec des comptes vérifiés.</p></section>
 
       <section id="v-menu" class="view" hidden>

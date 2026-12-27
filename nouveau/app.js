@@ -6,6 +6,8 @@ import { sb, errorText, signUp, signIn, signOut, resetPassword, setNewPassword, 
 import * as P from "../supabase-profils.js";
 import * as F from "../supabase-posts.js";
 import { initEmplois, openEmplois } from "./emplois.js";
+import { initSocial, openMessages, openAlerts, refreshMessageBadge, refreshAlertBadge, stopSocial } from "./social.js";
+import * as C from "../supabase-chat.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -46,7 +48,10 @@ function go(name) {
   if (name === "friends") safe(refreshFriends);
   if (name === "profile") showProfile();
   if (name === "menu") showMenu();
+  if (name !== "messages") stopSocial();
   if (name === "jobs") openEmplois();
+  if (name === "messages") safe(openMessages);
+  if (name === "alerts") safe(openAlerts);
 }
 
 function setBasic(v) {
@@ -164,6 +169,7 @@ $("feed").addEventListener("click", (ev) => {
     const on = !post.liked;
     await F.setLike(me.id, id, on);
     post.liked = on; post.likes += on ? 1 : -1; card.outerHTML = postHtml(post);
+    if (on) C.notify(me.id, profile.name, { to: post.author_id, kind: "like", postId: id, text: post.text, id: "like_" + id + "_" + me.id }).catch(() => {});
   });
   if (act === "show-photo") safe(async () => {
     btn.textContent = "Chargement...";
@@ -188,7 +194,11 @@ async function openComments(card, post, keepOpen) {
   box.querySelector("form").onsubmit = (e) => {
     e.preventDefault();
     const input = e.target.querySelector("input");
-    safe(async () => { await F.addComment(me.id, profile.name, post.id, input.value); await openComments(card, post, true); });
+    safe(async () => {
+      const made = await F.addComment(me.id, profile.name, post.id, input.value);
+      C.notify(me.id, profile.name, { to: post.author_id, kind: "comment", postId: post.id, text: made.text, id: "comment_" + made.id }).catch(() => {});
+      await openComments(card, post, true);
+    });
   };
   void keepOpen;
 }
@@ -315,11 +325,13 @@ document.addEventListener("click", (ev) => {
   });
 });
 
+function setBadge(id, n) { const el = $(id); el.hidden = !n; el.textContent = n > 9 ? "9+" : n; }
 initEmplois({ me: () => me, profile: () => profile, safe, say, esc, when });
+initSocial({ me: () => me, profile: () => profile, safe, say, esc, when, photos: () => photos, ava, setBadge });
 
 // ---------- Démarrage ----------
 async function start(session) {
-  timers.forEach(clearInterval); timers = [];
+  timers.forEach(clearInterval); timers = []; stopSocial();
   if (!session) { me = null; $("shell").hidden = true; $("auth").hidden = false; return; }
   me = session.user;
   try {
@@ -334,7 +346,9 @@ async function start(session) {
     await refreshFriends();
     const beat = () => P.pingPresence(me.id).catch(() => {});
     beat();
-    timers.push(setInterval(beat, 60000), setInterval(() => refreshFriends().catch(() => {}), 30000));
+    const badges = () => { refreshMessageBadge().catch(() => {}); if (view !== "alerts") refreshAlertBadge().catch(() => {}); };
+    badges();
+    timers.push(setInterval(beat, 60000), setInterval(() => refreshFriends().catch(() => {}), 30000), setInterval(badges, 20000));
   } catch (err) { oops(err); }
 }
 

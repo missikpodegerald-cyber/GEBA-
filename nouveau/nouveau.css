@@ -111,3 +111,23 @@ details.card summary { cursor:pointer; font-weight:600; }
 .badge-st.ok { background:#d1fae5; color:#065f46; }
 .badge-st.no { background:#fee2e2; color:#991b1b; }
 form.stack input, form.stack textarea, form.stack select { margin:4px 0; }
+
+/* messagerie et alertes */
+.strip { display:flex; gap:12px; overflow-x:auto; padding:4px 0; }
+.strip button { border:0; background:none; color:var(--text); font:inherit; text-align:center; min-width:64px; cursor:pointer; }
+.strip .ava { margin:0 auto 4px; }
+.strip small { display:block; max-width:70px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.row.unread b { color:var(--brand); }
+.row.unread::after { content:""; width:10px; height:10px; border-radius:50%; background:var(--brand); }
+.row { cursor:default; }
+.row.click { cursor:pointer; }
+.chat-head { display:flex; align-items:center; gap:10px; margin-bottom:8px; }
+.chat-box { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:10px; height:55vh; overflow-y:auto; display:flex; flex-direction:column; gap:6px; }
+.bubble { max-width:80%; padding:8px 12px; border-radius:16px; background:var(--chip); align-self:flex-start; white-space:pre-wrap; word-wrap:break-word; }
+.bubble.me { align-self:flex-end; background:var(--brand); color:#fff; }
+.bubble small { display:block; font-size:.72rem; opacity:.75; margin-top:2px; }
+.chat-form { margin-top:8px; }
+.alert-item { display:flex; gap:10px; align-items:center; padding:10px 0; border-top:1px solid var(--line); }
+.alert-item:first-child { border-top:0; }
+.alert-item .grow { flex:1; min-width:0; }
+.alert-item.new { background:rgba(15,118,110,.08); border-radius:10px; padding-left:8px; padding-right:8px; }
