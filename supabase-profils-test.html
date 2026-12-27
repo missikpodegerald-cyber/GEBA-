@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Essai profils et amis - GEBA</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .box { background:#fff; border:1px solid #dde3e1; border-radius:14px; padding:16px; margin-top:14px; }
+    .row { display:flex; align-items:center; gap:10px; padding:8px 0; border-top:1px solid #eef1f0; }
+    .row:first-of-type { border-top:0; }
+    .row .who { flex:1; min-width:0; }
+    .row .who b { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .ava { width:44px; height:44px; border-radius:50%; background:#0f766e; color:#fff; display:flex; align-items:center; justify-content:center; font-weight:700; flex:none; background-size:cover; background-position:center; position:relative; }
+    .dot { position:absolute; right:-1px; bottom:-1px; width:13px; height:13px; border-radius:50%; background:#22c55e; border:2px solid #fff; }
+    .mini { padding:7px 12px; border-radius:10px; border:1px solid #cfd8d5; background:#f3f6f5; font-size:.9rem; }
+    .mini.ok { background:#0f766e; color:#fff; border-color:#0f766e; }
+    label.chk { display:flex; gap:8px; align-items:center; margin:8px 0; }
+    textarea, input[type=text] { width:100%; box-sizing:border-box; }
+    h2 { margin:0 0 6px; font-size:1.1rem; }
+  </style>
+</head>
+<body>
+  <main style="max-width:520px;margin:20px auto;padding:0 16px 40px">
+    <h1>Essai profils et amis</h1>
+    <p class="muted">Page d'essai séparée de l'application. Elle utilise Supabase, pas Firebase.</p>
+    <p id="status" class="muted" role="status">Chargement...</p>
+    <p id="error" class="error" role="alert"></p>
+
+    <section id="guest" hidden>
+      <div class="box">
+        <p>Connectez-vous d'abord sur <a href="supabase-auth-test.html">la page de connexion d'essai</a>, puis revenez ici.</p>
+      </div>
+    </section>
+
+    <section id="app" hidden>
+      <div class="box">
+        <div class="row" style="border:0">
+          <div id="me-ava" class="ava">?</div>
+          <div class="who"><b id="me-name"></b><span id="me-mail" class="muted"></span></div>
+        </div>
+        <label class="mini" style="display:inline-block;margin-top:8px">Changer la photo
+          <input id="photo" type="file" accept="image/*" hidden>
+        </label>
+      </div>
+
+      <div class="box">
+        <h2>Mon profil</h2>
+        <form id="profile-form">
+          <input id="p-first" type="text" placeholder="Prénom" maxlength="50">
+          <input id="p-last" type="text" placeholder="Nom" maxlength="50" style="margin-top:8px">
+          <input id="p-country" type="text" placeholder="Pays" maxlength="50" style="margin-top:8px">
+          <textarea id="p-bio" rows="3" maxlength="200" placeholder="Biographie (200 caractères maximum)" style="margin-top:8px"></textarea>
+          <label class="chk"><input id="p-hidden" type="checkbox"> Cacher mon profil dans la recherche</label>
+          <label class="chk"><input id="p-biopriv" type="checkbox"> Ma biographie est visible seulement par mes amis</label>
+          <button class="btn" type="submit">Enregistrer</button>
+        </form>
+      </div>
+
+      <div class="box">
+        <h2>Chercher un membre</h2>
+        <form id="search-form" style="display:flex;gap:8px">
+          <input id="q" type="text" placeholder="Nom (2 lettres minimum)" maxlength="50" style="flex:1">
+          <button class="mini ok" type="submit">Chercher</button>
+        </form>
+        <div id="results"></div>
+      </div>
+
+      <div class="box"><h2>Demandes reçues</h2><div id="incoming"></div></div>
+      <div class="box"><h2>Mes amis</h2><div id="friends"></div></div>
+      <div class="box"><h2>Demandes envoyées</h2><div id="outgoing"></div></div>
+
+      <div class="box" id="view-box" hidden>
+        <h2>Profil d'un membre</h2>
+        <div id="view"></div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module">
+    import { sb, errorText, ensureProfile } from "./supabase-auth.js";
+    import * as P from "./supabase-profils.js";
+
+    const $ = (id) => document.getElementById(id);
+    let me = null, myProfile = null, photos = {};
+
+    const say = (t) => { $("status").textContent = t || ""; };
+    const oops = (e) => { $("error").textContent = e ? (e.message && !e.code ? e.message : errorText(e)) : ""; };
+    const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+
+    function avatar(id, name, online) {
+      const p = photos[id];
+      const style = p ? ' style="background-image:url(' + esc(p) + ')"' : "";
+      return '<div class="ava"' + style + ">" + (p ? "" : esc((name || "?").charAt(0).toUpperCase())) + (online ? '<span class="dot" title="En ligne"></span>' : "") + "</div>";
+    }
+
+    function row(person, buttons, online) {
+      const div = document.createElement("div");
+      div.className = "row";
+      div.innerHTML = avatar(person.id, person.name, online) +
+        '<div class="who"><b>' + esc(person.name) + '</b><span class="muted">' + esc(person.country || "") + (person.message ? " · " + esc(person.message) : "") + "</span></div>";
+      buttons.forEach(([label, fn, cls]) => {
+        const b = document.createElement("button");
+        b.type = "button"; b.className = "mini " + (cls || ""); b.textContent = label;
+        b.onclick = async () => { oops(null); try { await fn(); } catch (e) { oops(e); } };
+        div.appendChild(b);
+      });
+      return div;
+    }
+
+    function fill(id, items, empty) {
+      const el = $(id); el.innerHTML = "";
+      if (!items.length) { el.innerHTML = '<p class="muted">' + empty + "</p>"; return; }
+      items.forEach((x) => el.appendChild(x));
+    }
+
+    async function showMember(id) {
+      const [prof, ph, rel] = await Promise.all([P.getProfile(id), P.getPhotos([id]), P.loadRelations(me.id)]);
+      Object.assign(photos, ph);
+      const isFriend = rel.friends.some((f) => f.id === id);
+      let html = "<p class='muted'>Profil introuvable ou masqué.</p>";
+      if (prof) {
+        const bioOk = !prof.bio_private || isFriend || id === me.id;
+        html = avatar(id, prof.name) + "<h3>" + esc(prof.name) + "</h3><p class='muted'>" + esc(prof.country || "Pays non indiqué") + "</p>" +
+          "<p>" + (bioOk ? esc(prof.bio || "Pas de biographie.") : "<i>La biographie est visible seulement par ses amis.</i>") + "</p>";
+      }
+      $("view").innerHTML = html; $("view-box").hidden = false;
+      $("view-box").scrollIntoView({ behavior: "smooth" });
+    }
+
+    async function refresh() {
+      const rel = await P.loadRelations(me.id);
+      const ids = [...rel.friends, ...rel.incoming, ...rel.outgoing].map((x) => x.id);
+      Object.assign(photos, await P.getPhotos(ids));
+      const online = await P.onlineFriends(rel.friends.map((f) => f.id));
+      fill("incoming", rel.incoming.map((p) => row(p, [
+        ["Accepter", async () => { await P.acceptRequest(me.id, p.id); await refresh(); }, "ok"],
+        ["Refuser", async () => { await P.removeRelation(me.id, p.id); await refresh(); }]
+      ])), "Aucune demande.");
+      fill("friends", rel.friends.map((p) => row(p, [
+        ["Voir", () => showMember(p.id)],
+        ["Retirer", async () => { if (confirm("Retirer " + p.name + " de vos amis ?")) { await P.removeRelation(me.id, p.id); await refresh(); } }]
+      ], online.has(p.id))), "Pas encore d'amis.");
+      fill("outgoing", rel.outgoing.map((p) => row(p, [
+        ["Annuler", async () => { await P.removeRelation(me.id, p.id); await refresh(); }]
+      ])), "Aucune demande en attente.");
+    }
+
+    function showMe() {
+      $("me-name").textContent = myProfile.name;
+      $("me-mail").textContent = me.email;
+      const p = photos[me.id];
+      $("me-ava").style.backgroundImage = p ? "url(" + p + ")" : "";
+      $("me-ava").textContent = p ? "" : myProfile.name.charAt(0).toUpperCase();
+      $("p-first").value = myProfile.first_name || "";
+      $("p-last").value = myProfile.last_name || "";
+      $("p-country").value = myProfile.country || "";
+      $("p-bio").value = myProfile.bio || "";
+      $("p-hidden").checked = !!myProfile.hidden;
+      $("p-biopriv").checked = !!myProfile.bio_private;
+    }
+
+    $("profile-form").onsubmit = async (e) => {
+      e.preventDefault(); oops(null);
+      try {
+        myProfile = await P.updateMyProfile(me.id, {
+          first_name: $("p-first").value, last_name: $("p-last").value, country: $("p-country").value,
+          bio: $("p-bio").value, hidden: $("p-hidden").checked, bio_private: $("p-biopriv").checked
+        });
+        showMe(); say("Profil enregistré.");
+      } catch (err) { oops(err); }
+    };
+
+    $("photo").onchange = async (e) => {
+      const f = e.target.files[0]; if (!f) return; oops(null);
+      try {
+        const data = await P.shrinkImage(f);
+        await P.savePhoto(me.id, data); photos[me.id] = data; showMe(); say("Photo enregistrée.");
+      } catch (err) { oops(err); }
+    };
+
+    $("search-form").onsubmit = async (e) => {
+      e.preventDefault(); oops(null);
+      try {
+        const found = await P.searchMembers(me.id, $("q").value);
+        Object.assign(photos, await P.getPhotos(found.map((x) => x.id)));
+        fill("results", found.map((p) => row(p, [
+          ["Voir", () => showMember(p.id)],
+          ["Ajouter", async () => {
+            const r = await P.sendFriendRequest(me.id, p.id);
+            say({ sent: "Demande envoyée.", "already-sent": "Demande déjà envoyée.", "already-friends": "Vous êtes déjà amis.", accepted: "Vous êtes maintenant amis." }[r]);
+            await refresh();
+          }, "ok"]
+        ])), "Aucun membre trouvé (les profils cachés n'apparaissent pas).");
+      } catch (err) { oops(err); }
+    };
+
+    async function start(session) {
+      if (!session) { $("guest").hidden = false; $("app").hidden = true; say(""); return; }
+      me = session.user;
+      try {
+        await ensureProfile(me);
+        myProfile = await P.getProfile(me.id);
+        photos = await P.getPhotos([me.id]);
+        $("guest").hidden = true; $("app").hidden = false; say("");
+        showMe(); await refresh();
+        const beat = () => P.pingPresence(me.id).catch(() => {});
+        beat(); setInterval(beat, 60000); setInterval(() => refresh().catch(() => {}), 30000);
+      } catch (err) { oops(err); say(""); }
+    }
+
+    sb.auth.getSession().then(({ data }) => start(data.session));
+  </script>
+</body>
+</html>
