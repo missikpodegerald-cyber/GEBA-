@@ -10,12 +10,17 @@ function fail(error) { if (error) throw error; }
 function like(text) { return String(text || "").replace(/[\\%_]/g, (c) => "\\" + c); }
 
 // ---------- Profil ----------
+const PUBLIC_COLS = "id,name,first_name,last_name,country,hidden,bio_private";
+
+// La biographie n'est plus lisible directement dans la base : elle passe par la
+// fonction get_bio, qui applique « amis seulement » et « profil masqué ».
 export async function getProfile(id) {
-  const r = await sb.from("profiles")
-    .select("id,name,first_name,last_name,country,bio,hidden,bio_private")
-    .eq("id", id).maybeSingle();
+  const r = await sb.from("profiles").select(PUBLIC_COLS).eq("id", id).maybeSingle();
   fail(r.error);
-  return r.data;
+  if (!r.data) return null;
+  const b = await sb.rpc("get_bio", { uid: id });
+  fail(b.error);
+  return { ...r.data, bio: b.data || "" };
 }
 
 export async function updateMyProfile(me, fields) {
@@ -30,9 +35,10 @@ export async function updateMyProfile(me, fields) {
     const full = ((clean.first_name || "") + " " + (clean.last_name || "")).trim();
     if (full) clean.name = full.slice(0, 50);
   }
-  const r = await sb.from("profiles").update(clean).eq("id", me).select().single();
+  const r = await sb.from("profiles").update(clean).eq("id", me).select(PUBLIC_COLS).single();
   fail(r.error);
-  return r.data;
+  const bio = "bio" in clean ? clean.bio : ((await sb.rpc("get_bio", { uid: me })).data || "");
+  return { ...r.data, bio };
 }
 
 // ---------- Photo de profil : redimensionnée en JPEG de moins de 30 000 caractères ----------
