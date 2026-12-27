@@ -136,3 +136,28 @@ form.stack input, form.stack textarea, form.stack select { margin:4px 0; }
 input[type=number], input[type=tel] { width:100%; padding:11px 12px; margin:6px 0; border:1px solid var(--line); border-radius:10px; background:var(--card); color:var(--text); font:inherit; }
 a.chip { text-decoration:none; }
 #admin-body h3 { margin:12px 0 4px; font-size:1rem; }
+
+/* Statuts de 24 h */
+.ring { padding:2px; border-radius:50%; background:linear-gradient(135deg,var(--brand),#2563eb); display:inline-block; }
+.ring .ava { border:2px solid var(--card); margin:0 auto; }
+.ava.add { background:var(--chip); color:var(--text); font-size:1.4rem; }
+.overlay { position:fixed; inset:0; z-index:50; background:rgba(0,0,0,.55); display:flex; align-items:center; justify-content:center; padding:16px; }
+.overlay[hidden] { display:none; }
+.overlay.dark { background:#000; padding:0; flex-direction:column; align-items:stretch; justify-content:flex-start; }
+.st-box { background:var(--card); border-radius:16px; padding:12px; width:100%; max-width:420px; }
+.st-paper { border-radius:12px; min-height:220px; background:var(--brand) center/cover; display:flex; padding:12px; margin-bottom:10px; }
+.st-paper textarea { background:transparent; border:0; color:#fff; font-size:1.2rem; font-weight:600; text-align:center; width:100%; resize:none; outline:none; margin:auto; text-shadow:0 1px 3px rgba(0,0,0,.5); }
+.st-paper textarea::placeholder { color:rgba(255,255,255,.8); }
+.swatches { display:flex; gap:8px; margin-bottom:10px; }
+.swatch { width:30px; height:30px; border-radius:50%; border:3px solid transparent; cursor:pointer; }
+.swatch.on { border-color:var(--text); }
+.st-bars { display:flex; gap:4px; padding:10px 10px 0; }
+.st-bars i { flex:1; height:3px; border-radius:2px; background:rgba(255,255,255,.35); }
+.st-bars i.on { background:#fff; }
+.st-top { display:flex; justify-content:space-between; align-items:center; padding:10px; color:#fff; }
+.st-top .muted { color:rgba(255,255,255,.7); }
+.st-stage { position:relative; flex:1; background:var(--brand) center/contain no-repeat; display:flex; align-items:center; justify-content:center; padding:20px; }
+.st-text { position:relative; z-index:1; color:#fff; font-size:1.4rem; font-weight:700; text-align:center; text-shadow:0 1px 4px rgba(0,0,0,.6); word-break:break-word; }
+.st-hit { position:absolute; top:0; bottom:0; width:40%; background:none; border:0; z-index:0; }
+.st-hit.l { left:0; } .st-hit.r { right:0; }
+.st-text .chip { position:relative; z-index:2; }

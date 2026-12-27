@@ -61,6 +61,7 @@
 
     <main>
       <section id="v-home" class="view">
+        <div class="card" id="st-card" hidden><div id="st-strip" class="strip"></div></div>
         <form id="composer" class="card">
           <div class="who"><div id="c-ava" class="ava"></div><b id="c-name"></b></div>
           <textarea id="c-text" rows="3" maxlength="500" placeholder="Quoi de neuf ?"></textarea>
@@ -182,6 +183,20 @@
     </main>
   </div>
 
-  <script type="module" src="app.js"></script>
+    <div id="st-composer" class="overlay" hidden>
+    <form id="st-form" class="st-box">
+      <div id="st-paper" class="st-paper"><textarea id="st-text" maxlength="150" rows="4" placeholder="Votre statut (150 caractères)"></textarea></div>
+      <div id="st-colors" class="swatches"></div>
+      <div class="bar"><label class="chip">📷 Photo<input id="st-photo" type="file" accept="image/*" hidden></label>
+        <button type="button" id="st-cancel" class="chip">Annuler</button><button type="submit" class="btn small">Publier</button></div>
+    </form>
+  </div>
+  <div id="st-viewer" class="overlay dark" hidden>
+    <div id="st-bars" class="st-bars"></div>
+    <div class="st-top"><div id="st-who"></div><span><button type="button" id="st-del" class="chip" data-vact="del" hidden>Supprimer</button> <button type="button" class="chip" data-vact="close" aria-label="Fermer">✕</button></span></div>
+    <div id="st-stage" class="st-stage"><div id="st-text-show" class="st-text"></div>
+      <button type="button" class="st-hit l" data-vact="prev" aria-label="Précédent"></button><button type="button" class="st-hit r" data-vact="next" aria-label="Suivant"></button></div>
+  </div>
+<script type="module" src="app.js"></script>
 </body>
 </html>

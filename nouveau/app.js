@@ -10,6 +10,7 @@ import { initSocial, openMessages, openAlerts, refreshMessageBadge, refreshAlert
 import * as C from "../supabase-chat.js";
 import { initVendre, openVendre, checkAdmin } from "./vendre.js";
 import { initGroupes, openGroupes } from "./groupes.js";
+import { initStatuts, refreshStatuts } from "./statuts.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -115,6 +116,7 @@ async function loadHome() {
   }
   renderFeed();
   $("more").hidden = posts.length < 20;
+  safe(refreshStatuts);
 }
 
 async function loadMore() {
@@ -332,6 +334,7 @@ document.addEventListener("click", (ev) => {
 function setBadge(id, n) { const el = $(id); el.hidden = !n; el.textContent = n > 9 ? "9+" : n; }
 initEmplois({ me: () => me, profile: () => profile, safe, say, esc, when });
 initVendre({ me: () => me, profile: () => profile, basic: () => basic, safe, say, esc, when, shrink: (f) => P.shrinkImage(f, 900, 120000) });
+initStatuts({ me: () => me, profile: () => profile, basic: () => basic, safe, say, esc, when, ava, shrink: (f) => P.shrinkImage(f, 900, 120000) });
 initGroupes({ me: () => me, profile: () => profile, safe, say, esc, when });
 initSocial({ me: () => me, profile: () => profile, safe, say, esc, when, photos: () => photos, ava, setBadge });
 
