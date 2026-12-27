@@ -4,6 +4,7 @@
 // =====================================================
 import * as P from "../supabase-profils.js";
 import * as C from "../supabase-chat.js";
+import { REACTIONS, reactionsOf } from "../supabase-posts.js";
 
 const $ = (id) => document.getElementById(id);
 let ctx = null, current = null, other = null, otherName = "", pollTimer = null, relations = null;
@@ -102,15 +103,20 @@ export async function refreshMessageBadge() {
 }
 
 // ---------- Alertes ----------
+let reacts = {};
 function alertText(n) {
   const e = ctx.esc;
-  if (n.kind === "like") return "<b>" + e(n.name) + "</b> a aimé votre publication" + (n.text ? " : « " + e(n.text) + " »" : ".");
+  if (n.kind === "like") {
+    const r = REACTIONS.find((x) => x.k === reacts[n.post_id + "|" + n.from_id]);
+    return "<b>" + e(n.name) + "</b> " + (r && r.k !== "like" ? "a réagi " + r.e + " (" + e(r.l) + ") à" : "a aimé") + " votre publication" + (n.text ? " : « " + e(n.text) + " »" : ".");
+  } + (n.text ? " : « " + e(n.text) + " »" : ".");
   if (n.kind === "comment") return "<b>" + e(n.name) + "</b> a commenté" + (n.text ? " : « " + e(n.text) + " »" : ".");
   return "<b>" + e(n.name) + "</b>";
 }
 
 async function renderAlerts() {
   const list = await C.loadNotifs(ctx.me().id);
+  try { reacts = await reactionsOf([...new Set(list.filter((n) => n.kind === "like" && n.post_id).map((n) => n.post_id))]); } catch (_) { reacts = {}; }
   const seen = getSeen();
   $("alert-list").innerHTML = list.length ? list.map((n) =>
     '<div class="alert-item' + (!seen || n.created_at > seen ? " new" : "") + '"><div class="grow">' + alertText(n) + '<div class="muted small">' + ctx.esc(ctx.when(n.created_at)) + "</div></div>" +

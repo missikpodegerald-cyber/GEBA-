@@ -18,16 +18,21 @@ export async function loadFeed(me, { basic = false, limit = 20, before = null } 
   fail(r.error);
   const posts = r.data || [];
   const ids = posts.map((p) => p.id);
-  const likes = {}, mine = {}, comments = {};
+  const likes = {}, mine = {}, counts = {}, comments = {};
   if (ids.length) {
-    const l = await sb.from("post_likes").select("post_id,user_id").in("post_id", ids);
+    const l = await sb.from("post_likes").select("post_id,user_id,reaction").in("post_id", ids);
     fail(l.error);
-    (l.data || []).forEach((x) => { likes[x.post_id] = (likes[x.post_id] || 0) + 1; if (x.user_id === me) mine[x.post_id] = true; });
+    (l.data || []).forEach((x) => {
+      const t = x.reaction || "like";
+      likes[x.post_id] = (likes[x.post_id] || 0) + 1;
+      (counts[x.post_id] = counts[x.post_id] || {})[t] = ((counts[x.post_id] || {})[t] || 0) + 1;
+      if (x.user_id === me) mine[x.post_id] = t;
+    });
     const c = await sb.from("comments").select("post_id").in("post_id", ids);
     fail(c.error);
     (c.data || []).forEach((x) => { comments[x.post_id] = (comments[x.post_id] || 0) + 1; });
   }
-  return posts.map((p) => ({ ...p, likes: likes[p.id] || 0, liked: !!mine[p.id], comments: comments[p.id] || 0 }));
+  return posts.map((p) => ({ ...p, likes: likes[p.id] || 0, liked: !!mine[p.id], mine: mine[p.id] || null, counts: counts[p.id] || {}, comments: comments[p.id] || 0 }));
 }
 
 export async function getPostPhoto(id) {
@@ -43,7 +48,7 @@ export async function createPost(me, name, text, audience, photo) {
   if (photo) row.photo = photo;
   const r = await sb.from("posts").insert(row).select(BASE_COLS).single();
   fail(r.error);
-  return { ...r.data, photo: photo || undefined, likes: 0, liked: false, comments: 0 };
+  return { ...r.data, photo: photo || undefined, likes: 0, liked: false, mine: null, counts: {}, comments: 0 };
 }
 
 export async function deletePost(id) {
@@ -51,14 +56,34 @@ export async function deletePost(id) {
   fail(r.error);
 }
 
-export async function setLike(me, postId, on) {
-  if (on) {
-    const r = await sb.from("post_likes").insert({ post_id: postId, user_id: me });
-    if (r.error && r.error.code !== "23505") throw r.error; // déjà aimé : pas une erreur
+// Réactions : like, love, care, haha, wow, sad, angry
+export const REACTIONS = [
+  { k: "like", e: "👍", l: "J'aime" }, { k: "love", e: "❤️", l: "J'adore" }, { k: "care", e: "🥰", l: "Solidaire" },
+  { k: "haha", e: "😆", l: "Haha" }, { k: "wow", e: "😮", l: "Wouah" }, { k: "sad", e: "😢", l: "Triste" }, { k: "angry", e: "😡", l: "En colère" },
+];
+
+// type = une réaction, ou null pour la retirer
+export async function setReaction(me, postId, type) {
+  if (type) {
+    if (!REACTIONS.some((x) => x.k === type)) throw new Error("Réaction inconnue.");
+    const r = await sb.from("post_likes").upsert({ post_id: postId, user_id: me, reaction: type }, { onConflict: "post_id,user_id" });
+    fail(r.error);
   } else {
     const r = await sb.from("post_likes").delete().eq("post_id", postId).eq("user_id", me);
     fail(r.error);
   }
+}
+
+export const setLike = (me, postId, on) => setReaction(me, postId, on ? "like" : null);
+
+// Réaction de chaque personne sur ces publications : { "postId|userId": "love", ... }
+export async function reactionsOf(postIds) {
+  if (!postIds.length) return {};
+  const r = await sb.from("post_likes").select("post_id,user_id,reaction").in("post_id", postIds);
+  fail(r.error);
+  const out = {};
+  (r.data || []).forEach((x) => { out[x.post_id + "|" + x.user_id] = x.reaction || "like"; });
+  return out;
 }
 
 export async function loadComments(postId) {

@@ -127,6 +127,14 @@ async function loadMore() {
   $("more").hidden = posts.length < 20;
 }
 
+const RX = F.REACTIONS;
+function rxLabel(k) { const r = RX.find((x) => x.k === k); return r ? r.e + " " + esc(r.l) : "🤍 J'aime"; }
+function rxSummary(p) {
+  if (!p.likes) return "";
+  const top = Object.entries(p.counts || {}).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k]) => (RX.find((x) => x.k === k) || {}).e || "👍").join("");
+  return '<div class="rx-sum">' + top + " " + p.likes + "</div>";
+}
+
 function postHtml(p) {
   let pic = "";
   if (p.has_photo) {
@@ -138,7 +146,8 @@ function postHtml(p) {
   return '<article class="card post" data-id="' + esc(p.id) + '">' +
     '<header>' + ava(p.author_id, p.name) + '<div><b>' + esc(p.name) + '</b><div class="meta">' + when(p.created_at) + (p.audience === "friends" ? " · 👥 Amis" : " · 🌍 Public") + "</div></div></header>" +
     (p.text ? "<p>" + esc(p.text) + "</p>" : "") + pic +
-    '<footer><button type="button" class="chip' + (p.liked ? " liked" : "") + '" data-act="like">' + (p.liked ? "❤️" : "🤍") + " J'aime (" + p.likes + ")</button>" +
+    rxSummary(p) +
+    '<footer><button type="button" class="chip react-btn' + (p.mine ? " liked" : "") + '" data-act="like">' + rxLabel(p.mine) + "</button>" +
     '<button type="button" class="chip" data-act="comments">💬 Commentaires (' + p.comments + ")</button>" +
     (mine ? '<button type="button" class="chip" data-act="del-post">Supprimer</button>' : "") + "</footer>" +
     '<div class="comments" hidden></div></article>';
@@ -166,17 +175,55 @@ $("composer").onsubmit = (e) => {
   });
 };
 
+
+// ---------- Réactions : toucher = J'aime / retirer, appui long = choisir ----------
+async function react(post, card, type) {
+  const before = post.mine;
+  await F.setReaction(me.id, post.id, type);
+  post.counts = post.counts || {};
+  if (before) { post.counts[before] = Math.max(0, (post.counts[before] || 1) - 1); post.likes = Math.max(0, post.likes - 1); }
+  if (type) { post.counts[type] = (post.counts[type] || 0) + 1; post.likes += 1; }
+  post.mine = type; post.liked = !!type;
+  card.outerHTML = postHtml(post);
+  if (type && !before) C.notify(me.id, profile.name, { to: post.author_id, kind: "like", postId: post.id, text: post.text, id: "like_" + post.id + "_" + me.id }).catch(() => {});
+}
+
+let rxBar = null;
+function closeRxBar() { if (rxBar) { rxBar.remove(); rxBar = null; } }
+function openRxBar(btn, post, card) {
+  closeRxBar();
+  rxBar = document.createElement("div"); rxBar.className = "rx-bar"; rxBar.setAttribute("role", "menu");
+  rxBar.innerHTML = RX.map((r) => '<button type="button" data-r="' + r.k + '" aria-label="' + esc(r.l) + '"><span>' + r.e + "</span><small>" + esc(r.l) + "</small></button>").join("");
+  document.body.appendChild(rxBar);
+  const b = btn.getBoundingClientRect(), w = rxBar.offsetWidth;
+  rxBar.style.left = Math.max(6, Math.min(window.innerWidth - w - 6, b.left)) + "px";
+  rxBar.style.top = Math.max(6, b.top - rxBar.offsetHeight - 8) + "px";
+  rxBar.addEventListener("click", (ev) => {
+    const x = ev.target.closest("[data-r]"); if (!x) return;
+    const type = post.mine === x.dataset.r ? null : x.dataset.r;
+    closeRxBar(); safe(() => react(post, document.querySelector('.post[data-id="' + post.id + '"]') || card, type));
+  });
+}
+document.addEventListener("pointerdown", (ev) => { if (rxBar && !ev.target.closest(".rx-bar")) closeRxBar(); });
+let rxTimer = null;
+$("feed").addEventListener("pointerdown", (ev) => {
+  const btn = ev.target.closest(".react-btn"); if (!btn) return;
+  const card = btn.closest(".post"), post = feed.find((p) => p.id === card.dataset.id); if (!post) return;
+  btn._long = false; clearTimeout(rxTimer);
+  rxTimer = setTimeout(() => { btn._long = true; openRxBar(btn, post, card); }, 450);
+});
+["pointerup", "pointerleave", "pointercancel"].forEach((t) => $("feed").addEventListener(t, () => clearTimeout(rxTimer)));
+$("feed").addEventListener("contextmenu", (ev) => {
+  const btn = ev.target.closest(".react-btn"); if (!btn) return;
+  ev.preventDefault(); const card = btn.closest(".post"), post = feed.find((p) => p.id === card.dataset.id); if (post) { btn._long = true; openRxBar(btn, post, card); }
+});
+
 $("feed").addEventListener("click", (ev) => {
   const btn = ev.target.closest("[data-act]"); if (!btn) return;
   const card = btn.closest(".post"); const id = card.dataset.id;
   const post = feed.find((p) => p.id === id); if (!post) return;
   const act = btn.dataset.act;
-  if (act === "like") safe(async () => {
-    const on = !post.liked;
-    await F.setLike(me.id, id, on);
-    post.liked = on; post.likes += on ? 1 : -1; card.outerHTML = postHtml(post);
-    if (on) C.notify(me.id, profile.name, { to: post.author_id, kind: "like", postId: id, text: post.text, id: "like_" + id + "_" + me.id }).catch(() => {});
-  });
+  if (act === "like") { if (btn._long) { btn._long = false; return; } safe(() => react(post, card, post.mine ? null : "like")); }
   if (act === "show-photo") safe(async () => {
     btn.textContent = "Chargement...";
     post.photo = await F.getPostPhoto(id);
