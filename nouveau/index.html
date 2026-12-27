@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#0f766e">
+  <title>GEBA (nouvelle version en essai)</title>
+  <link rel="stylesheet" href="nouveau.css">
+</head>
+<body>
+  <!-- ========== Connexion ========== -->
+  <main id="auth" class="auth" hidden>
+    <img src="../logo.svg" alt="GEBA" width="72" height="72">
+    <h1>GEBA</h1>
+    <p class="muted">Nouvelle version en essai. Vos comptes actuels ne sont pas encore ici : créez un compte de test.</p>
+    <div class="tabs">
+      <button type="button" id="tab-login" class="on">Connexion</button>
+      <button type="button" id="tab-signup">Inscription</button>
+    </div>
+    <form id="auth-form">
+      <input id="a-name" type="text" placeholder="Nom complet" autocomplete="name" maxlength="50" hidden>
+      <input id="a-email" type="email" placeholder="Adresse e-mail" autocomplete="email" required>
+      <input id="a-pass" type="password" placeholder="Mot de passe (6 caractères min.)" minlength="6" autocomplete="current-password" required>
+      <p id="a-error" class="error" role="alert"></p>
+      <p id="a-info" class="muted" role="status"></p>
+      <button id="a-submit" class="btn" type="submit">Se connecter</button>
+      <button id="a-forgot" class="btn light" type="button">Mot de passe oublié ?</button>
+    </form>
+    <form id="recovery-form" hidden>
+      <h2>Nouveau mot de passe</h2>
+      <input id="r-pass" type="password" placeholder="Nouveau mot de passe" minlength="6" autocomplete="new-password" required>
+      <p id="r-error" class="error" role="alert"></p>
+      <button class="btn" type="submit">Enregistrer</button>
+    </form>
+  </main>
+
+  <!-- ========== Application ========== -->
+  <div id="shell" hidden>
+    <div id="basic-bar" class="basic-bar" hidden>
+      <b>Mode basique</b>
+      <button type="button" class="chip" data-act="toggle-basic">Changer de mode</button>
+    </div>
+    <header class="top">
+      <button type="button" class="brand" data-go="home" aria-label="Accueil GEBA"><span>GEBA</span></button>
+      <div class="round-btns">
+        <button type="button" class="round" data-act="new-post" aria-label="Publier">＋</button>
+        <button type="button" class="round" data-go="friends" data-focus="search-q" aria-label="Rechercher">🔍</button>
+        <button type="button" class="round" data-go="menu" aria-label="Menu">☰</button>
+      </div>
+    </header>
+    <nav class="tabs-bar" aria-label="Navigation">
+      <button type="button" data-go="home" class="on" aria-label="Accueil">🏠</button>
+      <button type="button" data-go="friends" aria-label="Amis">👥<em id="b-friends" hidden></em></button>
+      <button type="button" data-go="messages" aria-label="Messages">💬<em id="b-messages" hidden></em></button>
+      <button type="button" data-go="jobs" aria-label="Emplois">💼</button>
+      <button type="button" data-go="alerts" aria-label="Alertes">🔔<em id="b-alerts" hidden></em></button>
+      <button type="button" data-go="market" aria-label="Vendre">🛍️</button>
+    </nav>
+    <p id="status" class="status" role="status"></p>
+    <p id="error" class="error pad" role="alert"></p>
+
+    <main>
+      <section id="v-home" class="view">
+        <form id="composer" class="card">
+          <div class="who"><div id="c-ava" class="ava"></div><b id="c-name"></b></div>
+          <textarea id="c-text" rows="3" maxlength="500" placeholder="Quoi de neuf ?"></textarea>
+          <div id="c-preview" class="preview" hidden></div>
+          <div class="bar">
+            <label class="chip">📷 Photo<input id="c-photo" type="file" accept="image/*" hidden></label>
+            <select id="c-aud" aria-label="Qui peut voir"><option value="public">🌍 Public</option><option value="friends">👥 Amis</option></select>
+            <button class="btn small" type="submit">Publier</button>
+          </div>
+        </form>
+        <div id="feed"></div>
+        <button id="more" type="button" class="btn light" hidden>Voir plus</button>
+      </section>
+
+      <section id="v-friends" class="view" hidden>
+        <form id="search-form" class="card row-form">
+          <input id="search-q" type="text" placeholder="Chercher un membre (2 lettres min.)" maxlength="50">
+          <button class="btn small" type="submit">Chercher</button>
+        </form>
+        <div id="results"></div>
+        <div class="card"><h2>Demandes reçues</h2><div id="incoming"></div></div>
+        <div class="card"><h2>Mes amis</h2><div id="friends"></div></div>
+        <div class="card"><h2>Demandes envoyées</h2><div id="outgoing"></div></div>
+      </section>
+
+      <section id="v-messages" class="view soon" hidden><h2>💬 Messages</h2><p>La messagerie, avec les amis en ligne (point vert) et « vu », arrive à une prochaine étape.</p></section>
+      <section id="v-jobs" class="view soon" hidden><h2>💼 Emplois</h2><p>Les offres et les candidatures arrivent à une prochaine étape.</p></section>
+      <section id="v-alerts" class="view soon" hidden><h2>🔔 Alertes</h2><p>Les notifications, qui resteront jusqu'à ce que vous les supprimiez, arrivent à une prochaine étape.</p></section>
+      <section id="v-market" class="view soon" hidden><h2>🛍️ Vendre</h2><p>Bientôt disponible : l'espace des vendeurs, avec des comptes vérifiés.</p></section>
+
+      <section id="v-menu" class="view" hidden>
+        <h1 class="page-title">Menu</h1>
+        <button type="button" id="m-me" class="card me-card" data-go="profile"><div id="m-ava" class="ava big"></div><div><b id="m-name"></b><br><span class="muted">Voir votre profil</span></div></button>
+        <div class="grid">
+          <button type="button" class="tile" data-go="messages"><span>💬</span>Messages</button>
+          <button type="button" class="tile" data-go="friends"><span>👥</span>Ami(e)s</button>
+          <button type="button" class="tile" data-go="jobs"><span>💼</span>Emplois</button>
+          <button type="button" class="tile" data-go="market"><span>🛍️</span>Vendre</button>
+          <button type="button" class="tile" data-go="alerts"><span>🔔</span>Alertes</button>
+          <button type="button" class="tile" data-act="toggle-basic"><span>🪶</span><i id="m-basic">Mode basique : non</i></button>
+        </div>
+        <details class="card"><summary>⚙️ Paramètres et confidentialité</summary>
+          <label class="chk"><input id="s-hidden" type="checkbox"> Cacher mon profil dans la recherche</label>
+          <label class="chk"><input id="s-biopriv" type="checkbox"> Ma biographie est visible seulement par mes amis</label>
+          <button type="button" class="btn small" data-act="save-settings">Enregistrer</button>
+        </details>
+        <details class="card"><summary>❓ Aide et assistance</summary>
+          <p><a href="../conditions.html">Conditions d'utilisation</a></p>
+        </details>
+        <button type="button" class="btn light" data-act="logout">🚪 Déconnexion</button>
+      </section>
+
+      <section id="v-profile" class="view" hidden>
+        <div class="card center">
+          <div id="p-ava" class="ava huge"></div>
+          <h1 id="p-name"></h1>
+          <label class="chip">📷 Photo de profil<input id="p-photo" type="file" accept="image/*" hidden></label>
+        </div>
+        <form id="profile-form" class="card">
+          <h2>Modifier mon profil</h2>
+          <input id="p-first" type="text" placeholder="Prénom" maxlength="50">
+          <input id="p-last" type="text" placeholder="Nom" maxlength="50">
+          <input id="p-country" type="text" placeholder="Pays" maxlength="50">
+          <textarea id="p-bio" rows="3" maxlength="200" placeholder="Biographie (200 caractères maximum)"></textarea>
+          <button class="btn" type="submit">Enregistrer</button>
+        </form>
+      </section>
+
+      <section id="v-member" class="view" hidden>
+        <button type="button" class="chip" data-act="back">← Retour</button>
+        <div id="member" class="card center"></div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

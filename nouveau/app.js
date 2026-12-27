@@ -1,0 +1,343 @@
+// =====================================================
+// GEBA - Nouvelle version en essai (Supabase)
+// Chaque texte venant d'un membre passe par esc() avant d'être affiché.
+// =====================================================
+import { sb, errorText, signUp, signIn, signOut, resetPassword, setNewPassword, ensureProfile } from "../supabase-auth.js";
+import * as P from "../supabase-profils.js";
+import * as F from "../supabase-posts.js";
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const okImg = (s) => typeof s === "string" && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(s);
+
+let me = null, profile = null, photos = {}, basic = false, view = "home", lastView = "home";
+let feed = [], pendingPhoto = "", timers = [];
+
+// ---------- Mémoire du téléphone (mode basique) ----------
+function loadBasic() { try { return localStorage.getItem("geba_basic") === "1"; } catch (e) { return false; } }
+function saveBasic(v) { try { localStorage.setItem("geba_basic", v ? "1" : "0"); } catch (e) { /* ignoré */ } }
+
+// ---------- Messages ----------
+const say = (t) => { $("status").textContent = t || ""; };
+const oops = (e) => { $("error").textContent = e ? (e.message && !e.code ? e.message : errorText(e)) : ""; };
+async function safe(fn) { oops(null); try { await fn(); } catch (e) { oops(e); } }
+
+function when(iso) {
+  const d = new Date(iso); if (isNaN(d)) return "";
+  const p = (n) => String(n).padStart(2, "0");
+  return p(d.getDate()) + "/" + p(d.getMonth() + 1) + " " + p(d.getHours()) + ":" + p(d.getMinutes());
+}
+
+function ava(id, name, online, cls) {
+  const ph = photos[id];
+  const style = okImg(ph) ? ' style="background-image:url(' + ph + ')"' : "";
+  return '<div class="ava ' + (cls || "") + '"' + style + ">" + (okImg(ph) ? "" : esc((name || "?").charAt(0).toUpperCase())) + (online ? '<span class="dot" title="En ligne"></span>' : "") + "</div>";
+}
+
+// ---------- Navigation ----------
+function go(name) {
+  if (name !== "member") lastView = name;
+  view = name;
+  document.querySelectorAll(".view").forEach((v) => { v.hidden = v.id !== "v-" + name; });
+  document.querySelectorAll(".tabs-bar button").forEach((b) => b.classList.toggle("on", b.dataset.go === name));
+  window.scrollTo(0, 0);
+  oops(null);
+  if (name === "friends") safe(refreshFriends);
+  if (name === "profile") showProfile();
+  if (name === "menu") showMenu();
+}
+
+function setBasic(v) {
+  basic = v; saveBasic(v);
+  $("basic-bar").hidden = !basic;
+  $("m-basic").textContent = "Mode basique : " + (basic ? "oui" : "non");
+  say(basic ? "Mode basique activé : les photos se chargent seulement quand vous les touchez." : "Mode normal.");
+  if (me) safe(loadHome);
+}
+
+// ---------- Connexion ----------
+let signupMode = false;
+function setSignup(on) {
+  signupMode = on;
+  $("tab-login").classList.toggle("on", !on); $("tab-signup").classList.toggle("on", on);
+  $("a-name").hidden = !on; $("a-name").required = on;
+  $("a-submit").textContent = on ? "Créer mon compte" : "Se connecter";
+  $("a-pass").autocomplete = on ? "new-password" : "current-password";
+  $("a-forgot").hidden = on; $("a-error").textContent = ""; $("a-info").textContent = "";
+}
+$("tab-login").onclick = () => setSignup(false);
+$("tab-signup").onclick = () => setSignup(true);
+
+$("auth-form").onsubmit = async (e) => {
+  e.preventDefault();
+  $("a-error").textContent = ""; $("a-info").textContent = "";
+  const email = $("a-email").value.trim(), pass = $("a-pass").value;
+  try {
+    if (signupMode) {
+      await signUp($("a-name").value, email, pass, location.origin + location.pathname);
+      $("a-info").textContent = "Compte créé. Ouvrez le lien reçu par e-mail (regardez aussi les spams), puis connectez-vous.";
+      setSignup(false);
+    } else {
+      await signIn(email, pass);
+    }
+  } catch (err) { $("a-error").textContent = errorText(err); }
+};
+$("a-forgot").onclick = async () => {
+  const email = $("a-email").value.trim();
+  if (!email) { $("a-error").textContent = "Écrivez d'abord votre e-mail."; return; }
+  try { await resetPassword(email, location.origin + location.pathname); $("a-error").textContent = ""; $("a-info").textContent = "Si cette adresse a un compte, un lien vient d'être envoyé."; }
+  catch (err) { $("a-error").textContent = errorText(err); }
+};
+$("recovery-form").onsubmit = async (e) => {
+  e.preventDefault();
+  try { await setNewPassword($("r-pass").value); $("recovery-form").hidden = true; $("auth-form").hidden = false; $("a-info").textContent = "Mot de passe changé. Connectez-vous."; await signOut(); }
+  catch (err) { $("r-error").textContent = errorText(err); }
+};
+
+// ---------- Accueil : publier et lire ----------
+async function loadHome() {
+  const posts = await F.loadFeed(me.id, { basic, limit: 20 });
+  feed = posts;
+  if (!basic) {
+    const ids = [...new Set(posts.map((p) => p.author_id))];
+    Object.assign(photos, await P.getPhotos(ids));
+  }
+  renderFeed();
+  $("more").hidden = posts.length < 20;
+}
+
+async function loadMore() {
+  const last = feed[feed.length - 1]; if (!last) return;
+  const posts = await F.loadFeed(me.id, { basic, limit: 20, before: last.created_at });
+  feed = feed.concat(posts);
+  renderFeed();
+  $("more").hidden = posts.length < 20;
+}
+
+function postHtml(p) {
+  let pic = "";
+  if (p.has_photo) {
+    pic = ((!basic || p.shown) && okImg(p.photo))
+      ? '<img class="pic" alt="Photo" src="' + p.photo + '">'
+      : '<button type="button" class="nophoto" data-act="show-photo">📷 Touchez pour voir la photo</button>';
+  }
+  const mine = p.author_id === me.id;
+  return '<article class="card post" data-id="' + esc(p.id) + '">' +
+    '<header>' + ava(p.author_id, p.name) + '<div><b>' + esc(p.name) + '</b><div class="meta">' + when(p.created_at) + (p.audience === "friends" ? " · 👥 Amis" : " · 🌍 Public") + "</div></div></header>" +
+    (p.text ? "<p>" + esc(p.text) + "</p>" : "") + pic +
+    '<footer><button type="button" class="chip' + (p.liked ? " liked" : "") + '" data-act="like">' + (p.liked ? "❤️" : "🤍") + " J'aime (" + p.likes + ")</button>" +
+    '<button type="button" class="chip" data-act="comments">💬 Commentaires (' + p.comments + ")</button>" +
+    (mine ? '<button type="button" class="chip" data-act="del-post">Supprimer</button>' : "") + "</footer>" +
+    '<div class="comments" hidden></div></article>';
+}
+
+function renderFeed() {
+  $("feed").innerHTML = feed.length ? feed.map(postHtml).join("") : '<p class="muted center">Aucune publication pour le moment. Soyez le premier à publier !</p>';
+}
+
+$("c-photo").onchange = async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  await safe(async () => {
+    pendingPhoto = await P.shrinkImage(f, 900, 120000);
+    $("c-preview").innerHTML = '<img alt="Aperçu" src="' + pendingPhoto + '">'; $("c-preview").hidden = false;
+  });
+  e.target.value = "";
+};
+
+$("composer").onsubmit = (e) => {
+  e.preventDefault();
+  safe(async () => {
+    const post = await F.createPost(me.id, profile.name, $("c-text").value, $("c-aud").value, pendingPhoto);
+    $("c-text").value = ""; pendingPhoto = ""; $("c-preview").hidden = true; $("c-preview").innerHTML = "";
+    feed.unshift(post); renderFeed(); say("Publié.");
+  });
+};
+
+$("feed").addEventListener("click", (ev) => {
+  const btn = ev.target.closest("[data-act]"); if (!btn) return;
+  const card = btn.closest(".post"); const id = card.dataset.id;
+  const post = feed.find((p) => p.id === id); if (!post) return;
+  const act = btn.dataset.act;
+  if (act === "like") safe(async () => {
+    const on = !post.liked;
+    await F.setLike(me.id, id, on);
+    post.liked = on; post.likes += on ? 1 : -1; card.outerHTML = postHtml(post);
+  });
+  if (act === "show-photo") safe(async () => {
+    btn.textContent = "Chargement...";
+    post.photo = await F.getPostPhoto(id);
+    if (!okImg(post.photo)) throw new Error("Photo introuvable.");
+    post.shown = true; card.outerHTML = postHtml(post);
+  });
+  if (act === "del-post") { if (confirm("Supprimer cette publication ?")) safe(async () => { await F.deletePost(id); feed = feed.filter((p) => p.id !== id); renderFeed(); say("Publication supprimée."); }); }
+  if (act === "comments") safe(() => toggleComments(card, post));
+  if (act === "del-comment") safe(async () => { await F.deleteComment(btn.dataset.cid); post.comments = Math.max(0, post.comments - 1); await openComments(card, post, true); });
+});
+
+async function openComments(card, post, keepOpen) {
+  const box = card.querySelector(".comments");
+  const list = await F.loadComments(post.id);
+  box.innerHTML = list.map((c) => '<div class="comment"><b>' + esc(c.name) + '</b> <small>' + when(c.created_at) + "</small><br>" + esc(c.text) +
+    ((c.from_id === me.id || post.author_id === me.id) ? ' <button type="button" class="chip" data-act="del-comment" data-cid="' + esc(c.id) + '">Supprimer</button>' : "") + "</div>").join("") +
+    '<form class="comment-form"><input type="text" maxlength="500" placeholder="Écrire un commentaire" required><button class="btn small" type="submit">Envoyer</button></form>';
+  box.hidden = false;
+  card.querySelector('[data-act="comments"]').textContent = "💬 Commentaires (" + list.length + ")";
+  post.comments = list.length;
+  box.querySelector("form").onsubmit = (e) => {
+    e.preventDefault();
+    const input = e.target.querySelector("input");
+    safe(async () => { await F.addComment(me.id, profile.name, post.id, input.value); await openComments(card, post, true); });
+  };
+  void keepOpen;
+}
+async function toggleComments(card, post) {
+  const box = card.querySelector(".comments");
+  if (!box.hidden) { box.hidden = true; return; }
+  await openComments(card, post);
+}
+
+// ---------- Amis ----------
+function personRow(person, buttons, online) {
+  const div = document.createElement("div");
+  div.className = "row";
+  div.innerHTML = ava(person.id, person.name, online) + '<div class="grow"><b>' + esc(person.name) + '</b><span class="muted">' + esc(person.country || "") + (person.message ? " · " + esc(person.message) : "") + "</span></div>";
+  buttons.forEach(([label, fn, cls]) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "chip " + (cls || ""); b.textContent = label;
+    b.onclick = () => safe(fn);
+    div.appendChild(b);
+  });
+  return div;
+}
+function fill(id, items, empty) {
+  const el = $(id); el.innerHTML = "";
+  if (!items.length) { el.innerHTML = '<p class="muted">' + empty + "</p>"; return; }
+  items.forEach((x) => el.appendChild(x));
+}
+
+async function refreshFriends() {
+  const rel = await P.loadRelations(me.id);
+  const ids = [...rel.friends, ...rel.incoming, ...rel.outgoing].map((x) => x.id);
+  if (!basic) Object.assign(photos, await P.getPhotos(ids));
+  const online = await P.onlineFriends(rel.friends.map((f) => f.id));
+  fill("incoming", rel.incoming.map((p) => personRow(p, [
+    ["Accepter", async () => { await P.acceptRequest(me.id, p.id); await refreshFriends(); }, "ok"],
+    ["Refuser", async () => { await P.removeRelation(me.id, p.id); await refreshFriends(); }]])), "Aucune demande.");
+  fill("friends", rel.friends.map((p) => personRow(p, [
+    ["Voir", () => showMember(p.id)],
+    ["Retirer", async () => { if (confirm("Retirer " + p.name + " de vos amis ?")) { await P.removeRelation(me.id, p.id); await refreshFriends(); } }]], online.has(p.id))), "Pas encore d'amis.");
+  fill("outgoing", rel.outgoing.map((p) => personRow(p, [
+    ["Annuler", async () => { await P.removeRelation(me.id, p.id); await refreshFriends(); }]])), "Aucune demande en attente.");
+  const n = rel.incoming.length;
+  $("b-friends").hidden = !n; $("b-friends").textContent = n > 9 ? "9+" : n;
+}
+
+$("search-form").onsubmit = (e) => {
+  e.preventDefault();
+  safe(async () => {
+    const found = await P.searchMembers(me.id, $("search-q").value);
+    if (!basic) Object.assign(photos, await P.getPhotos(found.map((x) => x.id)));
+    const box = $("results"); box.innerHTML = "";
+    const card = document.createElement("div"); card.className = "card";
+    const rows = found.map((p) => personRow(p, [
+      ["Voir", () => showMember(p.id)],
+      ["Ajouter", async () => {
+        const r = await P.sendFriendRequest(me.id, p.id);
+        say({ sent: "Demande envoyée.", "already-sent": "Demande déjà envoyée.", "already-friends": "Vous êtes déjà amis.", accepted: "Vous êtes maintenant amis." }[r]);
+        await refreshFriends();
+      }, "ok"]]));
+    if (!rows.length) card.innerHTML = '<p class="muted">Aucun membre trouvé (les profils cachés n\'apparaissent pas).</p>';
+    rows.forEach((r) => card.appendChild(r));
+    box.appendChild(card);
+  });
+};
+
+async function showMember(id) {
+  const [prof, ph, rel] = await Promise.all([P.getProfile(id), basic ? {} : P.getPhotos([id]), P.loadRelations(me.id)]);
+  Object.assign(photos, ph);
+  const isFriend = rel.friends.some((f) => f.id === id);
+  let html = '<p class="muted">Profil introuvable ou masqué.</p>';
+  if (prof) {
+    const bioOk = !prof.bio_private || isFriend || id === me.id;
+    html = ava(id, prof.name, false, "huge") + "<h1>" + esc(prof.name) + '</h1><p class="muted">' + esc(prof.country || "Pays non indiqué") + "</p><p>" +
+      (bioOk ? esc(prof.bio || "Pas de biographie.") : "<i>La biographie est visible seulement par ses amis.</i>") + "</p>";
+  }
+  $("member").innerHTML = html;
+  go("member");
+}
+
+// ---------- Profil et menu ----------
+function showMenu() {
+  $("m-name").textContent = profile.name;
+  $("m-ava").outerHTML = ava(me.id, profile.name, false, "big").replace('class="ava big"', 'id="m-ava" class="ava big"');
+  $("s-hidden").checked = !!profile.hidden; $("s-biopriv").checked = !!profile.bio_private;
+  $("m-basic").textContent = "Mode basique : " + (basic ? "oui" : "non");
+}
+function showProfile() {
+  $("p-name").textContent = profile.name;
+  const el = $("p-ava"), ph = photos[me.id];
+  el.style.backgroundImage = okImg(ph) ? "url(" + ph + ")" : ""; el.textContent = okImg(ph) ? "" : profile.name.charAt(0).toUpperCase();
+  $("p-first").value = profile.first_name || ""; $("p-last").value = profile.last_name || "";
+  $("p-country").value = profile.country || ""; $("p-bio").value = profile.bio || "";
+}
+$("profile-form").onsubmit = (e) => {
+  e.preventDefault();
+  safe(async () => {
+    profile = await P.updateMyProfile(me.id, { first_name: $("p-first").value, last_name: $("p-last").value, country: $("p-country").value, bio: $("p-bio").value });
+    showProfile(); $("c-name").textContent = profile.name; say("Profil enregistré.");
+  });
+};
+$("p-photo").onchange = async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  await safe(async () => { const d = await P.shrinkImage(f); await P.savePhoto(me.id, d); photos[me.id] = d; showProfile(); say("Photo enregistrée."); });
+  e.target.value = "";
+};
+
+// ---------- Boutons généraux ----------
+document.addEventListener("click", (ev) => {
+  const g = ev.target.closest("[data-go]");
+  if (g) {
+    go(g.dataset.go);
+    const f = g.dataset.focus; if (f) setTimeout(() => $(f).focus(), 50);
+    return;
+  }
+  const a = ev.target.closest("[data-act]"); if (!a || a.closest("#feed")) return;
+  const act = a.dataset.act;
+  if (act === "toggle-basic") setBasic(!basic);
+  if (act === "back") go(lastView);
+  if (act === "new-post") { go("home"); setTimeout(() => $("c-text").focus(), 50); }
+  if (act === "logout") safe(async () => { await signOut(); });
+  if (act === "save-settings") safe(async () => {
+    profile = await P.updateMyProfile(me.id, { hidden: $("s-hidden").checked, bio_private: $("s-biopriv").checked });
+    say("Paramètres enregistrés.");
+  });
+});
+
+// ---------- Démarrage ----------
+async function start(session) {
+  timers.forEach(clearInterval); timers = [];
+  if (!session) { me = null; $("shell").hidden = true; $("auth").hidden = false; return; }
+  me = session.user;
+  try {
+    profile = await ensureProfile(me);
+    profile = await P.getProfile(me.id);
+    photos = await P.getPhotos([me.id]);
+    basic = loadBasic(); $("basic-bar").hidden = !basic;
+    $("auth").hidden = true; $("shell").hidden = false;
+    $("c-name").textContent = profile.name; $("c-ava").outerHTML = ava(me.id, profile.name).replace('class="ava "', 'id="c-ava" class="ava"');
+    go("home");
+    await loadHome();
+    await refreshFriends();
+    const beat = () => P.pingPresence(me.id).catch(() => {});
+    beat();
+    timers.push(setInterval(beat, 60000), setInterval(() => refreshFriends().catch(() => {}), 30000));
+  } catch (err) { oops(err); }
+}
+
+sb.auth.onAuthStateChange((event, session) => {
+  if (event === "PASSWORD_RECOVERY") { $("auth").hidden = false; $("shell").hidden = true; $("auth-form").hidden = true; $("recovery-form").hidden = false; return; }
+  if (event === "SIGNED_IN" || event === "SIGNED_OUT" || event === "INITIAL_SESSION") {
+    if (event === "SIGNED_IN" && me && session && session.user.id === me.id) return; // simple retour sur la page
+    start(session);
+  }
+});
