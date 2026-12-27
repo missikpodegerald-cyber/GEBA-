@@ -121,6 +121,20 @@
         <button id="mk-more" type="button" class="btn light" data-act="more" hidden>Voir plus</button>
       </section>
 
+      <section id="v-groups" class="view" hidden>
+        <div id="g-list-pane">
+          <div class="card"><h2>Créer un groupe</h2>
+            <form data-form="group"><input name="name" maxlength="60" placeholder="Nom du groupe" required><input name="about" maxlength="150" placeholder="Courte description" required><button class="btn" type="submit">Créer</button></form></div>
+          <div id="g-list"></div>
+        </div>
+        <div id="g-detail" hidden>
+          <div class="card" id="g-head"></div>
+          <form class="card" id="g-compose" data-form="gpost" hidden><textarea name="text" maxlength="500" rows="3" placeholder="Écrivez dans le groupe…" required></textarea><button class="btn" type="submit">Publier</button></form>
+          <div id="g-posts"></div>
+          <div class="card" id="g-members"></div>
+        </div>
+      </section>
+
       <section id="v-menu" class="view" hidden>
         <h1 class="page-title">Menu</h1>
         <button type="button" id="m-me" class="card me-card" data-go="profile"><div id="m-ava" class="ava big"></div><div><b id="m-name"></b><br><span class="muted">Voir votre profil</span></div></button>
@@ -129,6 +143,7 @@
           <button type="button" class="tile" data-go="friends"><span>👥</span>Ami(e)s</button>
           <button type="button" class="tile" data-go="jobs"><span>💼</span>Emplois</button>
           <button type="button" class="tile" data-go="market"><span>🛍️</span>Vendre</button>
+          <button type="button" class="tile" data-go="groups"><span>👪</span>Groupes</button>
           <button type="button" class="tile" data-go="alerts"><span>🔔</span>Alertes</button>
           <button type="button" class="tile" data-act="toggle-basic"><span>🪶</span><i id="m-basic">Mode basique : non</i></button>
         </div>

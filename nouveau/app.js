@@ -9,6 +9,7 @@ import { initEmplois, openEmplois } from "./emplois.js";
 import { initSocial, openMessages, openAlerts, refreshMessageBadge, refreshAlertBadge, stopSocial } from "./social.js";
 import * as C from "../supabase-chat.js";
 import { initVendre, openVendre, checkAdmin } from "./vendre.js";
+import { initGroupes, openGroupes } from "./groupes.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -54,6 +55,7 @@ function go(name) {
   if (name === "messages") safe(openMessages);
   if (name === "alerts") safe(openAlerts);
   if (name === "market") safe(openVendre);
+  if (name === "groups") safe(openGroupes);
 }
 
 function setBasic(v) {
@@ -330,6 +332,7 @@ document.addEventListener("click", (ev) => {
 function setBadge(id, n) { const el = $(id); el.hidden = !n; el.textContent = n > 9 ? "9+" : n; }
 initEmplois({ me: () => me, profile: () => profile, safe, say, esc, when });
 initVendre({ me: () => me, profile: () => profile, basic: () => basic, safe, say, esc, when, shrink: (f) => P.shrinkImage(f, 900, 120000) });
+initGroupes({ me: () => me, profile: () => profile, safe, say, esc, when });
 initSocial({ me: () => me, profile: () => profile, safe, say, esc, when, photos: () => photos, ava, setBadge });
 
 // ---------- Démarrage ----------
