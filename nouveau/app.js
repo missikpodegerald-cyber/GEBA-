@@ -5,6 +5,7 @@
 import { sb, errorText, signUp, signIn, signOut, resetPassword, setNewPassword, ensureProfile } from "../supabase-auth.js";
 import * as P from "../supabase-profils.js";
 import * as F from "../supabase-posts.js";
+import { initEmplois, openEmplois } from "./emplois.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -45,6 +46,7 @@ function go(name) {
   if (name === "friends") safe(refreshFriends);
   if (name === "profile") showProfile();
   if (name === "menu") showMenu();
+  if (name === "jobs") openEmplois();
 }
 
 function setBasic(v) {
@@ -312,6 +314,8 @@ document.addEventListener("click", (ev) => {
     say("Paramètres enregistrés.");
   });
 });
+
+initEmplois({ me: () => me, profile: () => profile, safe, say, esc, when });
 
 // ---------- Démarrage ----------
 async function start(session) {

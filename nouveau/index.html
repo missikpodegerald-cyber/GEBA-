@@ -87,7 +87,19 @@
       </section>
 
       <section id="v-messages" class="view soon" hidden><h2>💬 Messages</h2><p>La messagerie, avec les amis en ligne (point vert) et « vu », arrive à une prochaine étape.</p></section>
-      <section id="v-jobs" class="view soon" hidden><h2>💼 Emplois</h2><p>Les offres et les candidatures arrivent à une prochaine étape.</p></section>
+      <section id="v-jobs" class="view" hidden>
+        <div class="subtabs" id="j-tabs">
+          <button type="button" class="chip on" data-jt="offers">Offres</button>
+          <button type="button" class="chip" data-jt="seekers">Demandes d'emploi</button>
+          <button type="button" class="chip" data-jt="mine">Mes candidatures</button>
+          <button type="button" class="chip" data-jt="own">Mes offres</button>
+        </div>
+        <p class="muted small">Les offres et les demandes d'emploi sont visibles par tous les membres. Les candidatures restent privées : seuls le candidat et le recruteur les voient.</p>
+        <div id="j-offers" class="jpane"></div>
+        <div id="j-seekers" class="jpane" hidden></div>
+        <div id="j-mine" class="jpane" hidden></div>
+        <div id="j-own" class="jpane" hidden></div>
+      </section>
       <section id="v-alerts" class="view soon" hidden><h2>🔔 Alertes</h2><p>Les notifications, qui resteront jusqu'à ce que vous les supprimiez, arrivent à une prochaine étape.</p></section>
       <section id="v-market" class="view soon" hidden><h2>🛍️ Vendre</h2><p>Bientôt disponible : l'espace des vendeurs, avec des comptes vérifiés.</p></section>
 
