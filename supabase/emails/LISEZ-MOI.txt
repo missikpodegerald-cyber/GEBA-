@@ -1,0 +1,12 @@
+E-mails GEBA en français (à coller dans Supabase : Authentication > Emails > Templates)
+
+1) Onglet "Confirm sign up"
+   Subject : Confirmez votre compte GEBA
+   Message : contenu de confirmation.html
+
+2) Onglet "Reset password"
+   Subject : Nouveau mot de passe GEBA
+   Message : contenu de mot-de-passe.html
+
+Gardez {{ .ConfirmationURL }} exactement comme écrit.
+Désactivez la traduction automatique du navigateur sur cette page.
