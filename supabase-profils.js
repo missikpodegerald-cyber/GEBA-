@@ -159,3 +159,14 @@ export async function onlineFriends(friendIds) {
     .filter((x) => x.visible && now - new Date(x.last_active).getTime() < ONLINE_MS)
     .map((x) => x.user_id));
 }
+
+// Membres que l'on pourrait connaître : profils visibles, sans soi-même ni les personnes déjà liées.
+// (Les amis en commun ne sont pas calculés : les listes d'amis des autres sont privées.)
+export async function suggestMembers(me, excludeIds = [], limit = 30) {
+  const r = await sb.from("profiles").select("id,name,country").neq("id", me).order("created_at", { ascending: false }).limit(80);
+  fail(r.error);
+  const skip = new Set(excludeIds);
+  const list = (r.data || []).filter((x) => !skip.has(x.id));
+  for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
+  return list.slice(0, limit);
+}

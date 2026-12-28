@@ -14,6 +14,7 @@ function getSeen() { try { return localStorage.getItem(seenKey()) || ""; } catch
 function setSeen(v) { try { localStorage.setItem(seenKey(), v); } catch (e) { /* ignoré */ } }
 
 export function initSocial(c) {
+  $("msg-new").onclick = () => { const k = $("chat-new-card"); k.hidden = !k.hidden; };
   ctx = c;
   $("chat-form").addEventListener("submit", (e) => { e.preventDefault(); ctx.safe(sendCurrent); });
   $("v-messages").addEventListener("click", (e) => {
@@ -52,7 +53,7 @@ export async function openMessages() {
     const p = names[c.other] || { id: c.other, name: "Membre" };
     return '<div class="row click' + (c.unread ? " unread" : "") + '" data-chat="' + e(c.other) + '" data-name="' + e(p.name) + '">' + ctx.ava(c.other, p.name, online.has(c.other)) +
       '<div class="grow"><b>' + e(p.name) + '</b><span class="muted">' + e((c.last_from === me ? "Vous : " : "") + (c.last_text || "")) + "</span></div></div>";
-  }).join("") : '<p class="muted">Aucune discussion. Choisissez un ami ci-dessous.</p>';
+  }).join("") : '<p class="muted">Aucune discussion. Touchez ＋ pour écrire à un ami.</p>';
   $("chat-friends").innerHTML = relations.friends.length ? relations.friends.map((f) => personButton(f, online.has(f.id))).join("") : '<p class="muted">Ajoutez d\'abord des amis (onglet Amis).</p>';
   $("chat-friends").className = "strip";
   ctx.setBadge("b-messages", chats.filter((c) => c.unread).length);

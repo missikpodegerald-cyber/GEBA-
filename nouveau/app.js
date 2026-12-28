@@ -286,21 +286,64 @@ function fill(id, items, empty) {
   items.forEach((x) => el.appendChild(x));
 }
 
+// Onglets de l'écran Amis (comme sur Facebook) : Suggestions, En ligne, Invitations, Vos ami(e)s
+let frTab = "sugg", suggCache = null;
+function setFrTab(t) {
+  frTab = t;
+  document.querySelectorAll("[data-frtab]").forEach((b) => b.classList.toggle("on", b.dataset.frtab === t));
+  document.querySelectorAll("[data-frpane]").forEach((d) => { d.hidden = d.dataset.frpane !== t; });
+}
+document.querySelectorAll("[data-frtab]").forEach((b) => { b.onclick = () => setFrTab(b.dataset.frtab); });
+$("fr-search-btn").onclick = () => {
+  const f = $("search-form"); f.hidden = !f.hidden;
+  if (!f.hidden) $("search-q").focus();
+};
+const hiddenKey = () => "geba_sugg_hidden_" + me.id;
+function hiddenSugg() { try { return JSON.parse(localStorage.getItem(hiddenKey()) || "[]"); } catch (e) { return []; } }
+function hideSugg(id) { try { localStorage.setItem(hiddenKey(), JSON.stringify([...new Set([...hiddenSugg(), id])].slice(-200))); } catch (e) { /* ignoré */ } }
+
 async function refreshFriends() {
   const rel = await P.loadRelations(me.id);
-  const ids = [...rel.friends, ...rel.incoming, ...rel.outgoing].map((x) => x.id);
+  const linked = new Set([...rel.friends, ...rel.incoming, ...rel.outgoing].map((x) => x.id));
+  if (!suggCache) suggCache = await P.suggestMembers(me.id, [...linked, ...hiddenSugg()]);
+  const gone = new Set(hiddenSugg());
+  const sugg = suggCache.filter((x) => !linked.has(x.id) && !gone.has(x.id));
+  const ids = [...linked, ...sugg.map((x) => x.id)];
   if (!basic) Object.assign(photos, await P.getPhotos(ids));
   const online = await P.onlineFriends(rel.friends.map((f) => f.id));
   fill("incoming", rel.incoming.map((p) => personRow(p, [
     ["Accepter", async () => { await P.acceptRequest(me.id, p.id); await refreshFriends(); }, "ok"],
     ["Refuser", async () => { await P.removeRelation(me.id, p.id); await refreshFriends(); }]])), "Aucune demande.");
-  fill("friends", rel.friends.map((p) => personRow(p, [
+  const friendBtns = (p) => [
     ["Voir", () => showMember(p.id)],
-    ["Retirer", async () => { if (confirm("Retirer " + p.name + " de vos amis ?")) { await P.removeRelation(me.id, p.id); await refreshFriends(); } }]], online.has(p.id))), "Pas encore d'amis.");
+    ["Retirer", async () => { if (confirm("Retirer " + p.name + " de vos amis ?")) { await P.removeRelation(me.id, p.id); await refreshFriends(); } }]];
+  fill("friends", rel.friends.map((p) => personRow(p, friendBtns(p), online.has(p.id))), "Pas encore d'amis.");
+  const onl = rel.friends.filter((f) => online.has(f.id));
+  fill("friends-online", onl.map((p) => personRow(p, friendBtns(p), true)), "Aucun ami en ligne pour le moment.");
   fill("outgoing", rel.outgoing.map((p) => personRow(p, [
     ["Annuler", async () => { await P.removeRelation(me.id, p.id); await refreshFriends(); }]])), "Aucune demande en attente.");
+  fill("sugg", sugg.slice(0, 15).map((p) => suggRow(p)), "Aucune suggestion pour le moment. Utilisez la loupe 🔍 pour chercher un membre.");
   const n = rel.incoming.length;
   $("b-friends").hidden = !n; $("b-friends").textContent = n > 9 ? "9+" : n;
+  $("fr-inv-n").textContent = n ? (n > 9 ? "9+" : n) : "";
+  $("fr-online-n").textContent = onl.length;
+}
+function suggRow(p) {
+  const div = document.createElement("div");
+  div.className = "row big sugg";
+  div.innerHTML = ava(p.id, p.name, false) + '<div class="grow"><b>' + esc(p.name) + '</b><span class="muted">' + esc(p.country || "") + '</span><div class="acts"></div></div>';
+  const acts = div.querySelector(".acts");
+  const add = document.createElement("button"); add.type = "button"; add.className = "chip ok"; add.textContent = "Ajouter";
+  add.onclick = () => safe(async () => {
+    const r = await P.sendFriendRequest(me.id, p.id);
+    say({ sent: "Demande envoyée.", "already-sent": "Demande déjà envoyée.", "already-friends": "Vous êtes déjà amis.", accepted: "Vous êtes maintenant amis." }[r]);
+    await refreshFriends();
+  });
+  const hide = document.createElement("button"); hide.type = "button"; hide.className = "chip"; hide.textContent = "Masquer";
+  hide.onclick = () => safe(async () => { hideSugg(p.id); await refreshFriends(); });
+  const see = div.querySelector(".grow b"); see.style.cursor = "pointer"; see.onclick = () => safe(() => showMember(p.id));
+  acts.append(add, hide);
+  return div;
 }
 
 $("search-form").onsubmit = (e) => {

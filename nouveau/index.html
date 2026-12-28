@@ -81,21 +81,32 @@
       </section>
 
       <section id="v-friends" class="view" hidden>
-        <form id="search-form" class="card row-form">
+        <div class="subhead"><h1>Ami(e)s</h1><button type="button" id="fr-search-btn" class="round" aria-label="Chercher un membre">🔍</button></div>
+        <form id="search-form" class="card row-form" hidden>
           <input id="search-q" type="text" placeholder="Chercher un membre (2 lettres min.)" maxlength="50">
           <button class="btn small" type="submit">Chercher</button>
         </form>
         <div id="results"></div>
-        <div class="card"><h2>Demandes reçues</h2><div id="incoming"></div></div>
-        <div class="card"><h2>Mes amis</h2><div id="friends"></div></div>
-        <div class="card"><h2>Demandes envoyées</h2><div id="outgoing"></div></div>
+        <div class="chips" id="fr-tabs">
+          <button type="button" class="chip on" data-frtab="sugg">Suggestions</button>
+          <button type="button" class="chip" data-frtab="online"><span class="gdot"></span><span id="fr-online-n">0</span> en ligne</button>
+          <button type="button" class="chip" data-frtab="invites">Invitations <span id="fr-inv-n"></span></button>
+          <button type="button" class="chip" data-frtab="friends">Vos ami(e)s</button>
+        </div>
+        <div class="card" data-frpane="sugg"><h2>Vous connaissez peut-être…</h2><div id="sugg"></div></div>
+        <div class="card" data-frpane="online" hidden><h2>Amis en ligne</h2><div id="friends-online"></div></div>
+        <div class="card" data-frpane="invites" hidden><h2>Demandes reçues</h2><div id="incoming"></div></div>
+        <div class="card" data-frpane="invites" hidden><h2>Demandes envoyées</h2><div id="outgoing"></div></div>
+        <div class="card" data-frpane="friends" hidden><h2>Mes amis</h2><div id="friends"></div></div>
       </section>
 
       <section id="v-messages" class="view" hidden>
         <div id="msg-list-pane">
-          <div class="card"><h2>Amis en ligne</h2><div id="online-strip" class="strip"></div></div>
-          <div class="card"><h2>Discussions</h2><div id="chat-list"></div></div>
-          <div class="card"><h2>Écrire à un ami</h2><div id="chat-friends"></div></div>
+          <div class="subhead"><h1>Messages</h1></div>
+          <div class="card"><div id="online-strip" class="strip"></div></div>
+          <div class="card" id="chat-new-card" hidden><h2>Écrire à un ami</h2><div id="chat-friends"></div></div>
+          <div class="card"><div id="chat-list"></div></div>
+          <button type="button" id="msg-new" class="fab" aria-label="Nouveau message">＋</button>
         </div>
         <div id="msg-chat-pane" hidden>
           <div class="chat-head"><button type="button" class="chip" data-act="chat-back">← Retour</button><b id="chat-title"></b></div>

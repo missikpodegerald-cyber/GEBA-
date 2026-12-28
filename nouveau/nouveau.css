@@ -170,3 +170,22 @@ a.chip { text-decoration:none; }
 .rx-bar button span { display:block; font-size:1.7rem; line-height:1.1; transition:transform .1s; }
 .rx-bar button:active span { transform:scale(1.35); }
 .rx-bar small { display:block; font-size:.6rem; color:var(--muted); max-width:46px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
+/* Écrans Amis et Messages */
+.subhead { display:flex; align-items:center; justify-content:space-between; margin:4px 0 8px; }
+.subhead h1 { margin:0; font-size:1.5rem; }
+.round { width:40px; height:40px; border:0; border-radius:50%; background:var(--chip); color:var(--text); font-size:1.1rem; cursor:pointer; }
+.chips { display:flex; gap:8px; overflow-x:auto; padding:4px 0 10px; }
+.chips .chip { white-space:nowrap; font-weight:600; }
+.gdot { display:inline-block; width:10px; height:10px; border-radius:50%; background:var(--green); margin-right:6px; }
+#fr-inv-n { display:inline-block; min-width:18px; padding:0 5px; border-radius:9px; background:var(--red); color:#fff; font-size:.78rem; text-align:center; }
+#fr-inv-n:empty { display:none; }
+.chip.on #fr-inv-n { background:#fff; color:var(--red); }
+.row.big .ava { width:64px; height:64px; }
+.row.sugg { align-items:flex-start; }
+.row.sugg .grow { display:flex; flex-direction:column; gap:6px; }
+.row.sugg .acts { display:flex; gap:8px; }
+.row.sugg .acts .chip { flex:1; text-align:center; padding:9px 10px; font-weight:600; }
+.fab { position:fixed; right:18px; bottom:84px; width:54px; height:54px; border:0; border-radius:50%; background:var(--brand); color:#fff; font-size:1.6rem; box-shadow:0 4px 14px rgba(0,0,0,.25); cursor:pointer; z-index:5; }
+#v-messages[hidden] ~ .fab, .fab[hidden] { display:none; }
+.row.unread span.muted { font-weight:700; color:var(--text); }
