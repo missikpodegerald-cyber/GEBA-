@@ -114,6 +114,7 @@ $("recovery-form").onsubmit = async (e) => {
 
 // ---------- Accueil : publier et lire ----------
 async function loadHome() {
+  renderProfilePage($("home-profile"), me.id, true, "home").catch(() => {});
   const posts = await F.loadFeed(me.id, { basic, limit: 20 });
   feed = posts;
   if (!basic) {
@@ -385,8 +386,9 @@ async function showMember(id) {
 // ---------- Page de profil (comme sur Facebook) ----------
 const fmtBirth = (iso) => { try { return new Date(iso + "T12:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }); } catch (e) { return iso; } };
 
-async function renderProfilePage(box, id, isMe) {
-  const pre = isMe ? "p" : "mb";
+async function renderProfilePage(box, id, isMe, mode) {
+  const home = mode === "home";
+  const pre = home ? "h" : isMe ? "p" : "mb";
   const [prof, rel, nPosts, ph, birth] = await Promise.all([
     P.getProfile(id), P.loadRelations(me.id), F.countPosts(id), basic ? {} : P.getPhotos([id]), isMe ? P.getMyBirth(me.id) : ""]);
   Object.assign(photos, ph);
@@ -414,17 +416,17 @@ async function renderProfilePage(box, id, isMe) {
     friendsHtml = '<div class="pfblock"><div class="pfhead"><h2>Ami(e)s</h2><button type="button" class="linkbtn" data-act="pf-allfriends">Voir tout</button></div><div class="pfgrid">' +
       rel.friends.slice(0, 6).map((f) => '<button type="button" class="pfitem" data-act="pf-open" data-id="' + esc(f.id) + '">' + ava(f.id, f.name, false) + "<small>" + esc(f.name) + "</small></button>").join("") + "</div></div>";
   }
-  box.dataset.pid = id; box.dataset.name = prof.name; box.dataset.me = isMe ? "1" : "";
+  box.dataset.pid = id; box.dataset.name = prof.name; box.dataset.me = isMe ? "1" : ""; box.dataset.mode = home ? "home" : "";
   const cam = (target, cls) => isMe ? '<label class="cambtn ' + cls + '" for="' + target + '" aria-label="Changer la photo">📷</label>' : "";
   box.innerHTML = '<div class="coverwrap"><div id="' + pre + '-cover" class="cover"></div>' + cam("p-cover-file", "cov") + "</div>" +
     '<div class="avrow">' + ava(id, prof.name, false, "huge") + cam("p-photo", "av") + "</div>" +
     "<h1>" + esc(prof.name) + '</h1><p id="' + pre + '-counts" class="muted">' + esc(counts) + "</p>" +
     '<div class="pfbtns">' + buttons + "</div>" +
-    '<div class="pftabs"><button type="button" class="on" data-act="pf-tab" data-tab="all">Tous</button><button type="button" data-act="pf-tab" data-tab="photos">Photos</button></div>' +
+    (home ? "" : '<div class="pftabs"><button type="button" class="on" data-act="pf-tab" data-tab="all">Tous</button><button type="button" data-act="pf-tab" data-tab="photos">Photos</button></div>') +
     '<div class="pfblock"><h2>Informations personnelles</h2>' + info + "</div>" + friendsHtml +
-    '<div id="' + pre + '-body" class="pfbody"></div>';
+    (home ? "" : '<div id="' + pre + '-body" class="pfbody"></div>');
   paintCover($(pre + "-cover"), id).catch(() => {});
-  await renderProfileBody(box, id, "all");
+  if (!home) await renderProfileBody(box, id, "all");
 }
 
 async function renderProfileBody(box, id, tab) {
@@ -450,14 +452,15 @@ async function loadPhotoGrid(body, id) {
 async function profileAction(act, a) {
   const box = a.closest("[data-pid]"); if (!box && act !== "pf-open" && act !== "pf-allfriends") return;
   const id = box && box.dataset.pid, isMe = box && box.dataset.me === "1";
-  const again = () => renderProfilePage(box, id, isMe);
+  const home = box && box.dataset.mode === "home";
+  const again = () => renderProfilePage(box, id, isMe, home ? "home" : undefined);
   if (act === "pf-tab") return renderProfileBody(box, id, a.dataset.tab);
   if (act === "pf-photo") { const d = await F.getPostPhoto(a.dataset.id); a.outerHTML = okImg(d) ? '<img class="pic" alt="Photo de la publication" src="' + d + '">' : "<p class=\"muted\">Photo indisponible.</p>"; return; }
   if (act === "pf-photos") return loadPhotoGrid(box.querySelector(".pfbody"), id);
   if (act === "pf-open") return showMember(a.dataset.id);
   if (act === "pf-allfriends") { go("friends"); setFrTab("friends"); return; }
-  if (act === "pf-edit") { const f = $("profile-form"); f.hidden = !f.hidden; if (!f.hidden) f.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
-  if (act === "pf-story") { go("home"); setTimeout(() => { const b = document.querySelector('[data-st="new"]'); if (b) b.click(); else say("Touchez « Votre statut » en haut de l'Accueil."); }, 400); return; }
+  if (act === "pf-edit") { if (home) { go("profile"); setTimeout(() => { const f = $("profile-form"); f.hidden = false; f.scrollIntoView({ behavior: "smooth", block: "start" }); }, 300); return; } const f = $("profile-form"); f.hidden = !f.hidden; if (!f.hidden) f.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+  if (act === "pf-story") { if (!home) go("home"); setTimeout(() => { const b = document.querySelector('[data-st="new"]'); if (b) b.click(); else say("Touchez « Votre statut » en haut de l'Accueil."); }, 400); return; }
   if (act === "pf-chat") { go("messages"); setTimeout(() => safe(() => openChatWith(id, box.dataset.name)), 60); return; }
   if (act === "pf-add") { const r = await P.sendFriendRequest(me.id, id); say({ sent: "Demande envoyée.", "already-sent": "Demande déjà envoyée.", "already-friends": "Vous êtes déjà amis.", accepted: "Vous êtes maintenant amis." }[r]); await refreshFriends(); return again(); }
   if (act === "pf-accept") { await P.acceptRequest(me.id, id); await refreshFriends(); return again(); }
@@ -476,6 +479,7 @@ function showProfile() {
   $("p-first").value = profile.first_name || ""; $("p-last").value = profile.last_name || "";
   $("p-country").value = profile.country || ""; $("p-bio").value = profile.bio || "";
   safe(() => renderProfilePage($("pf"), me.id, true));
+  safe(() => renderProfilePage($("home-profile"), me.id, true, "home"));
 }
 $("profile-form").onsubmit = (e) => {
   e.preventDefault();
