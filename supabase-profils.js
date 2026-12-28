@@ -181,3 +181,14 @@ export async function getCover(id) {
   fail(r.error);
   return r.data && r.data.cover ? r.data.cover : "";
 }
+
+// Dernière activité des amis (en millisecondes depuis le dernier signe de vie), seulement s'ils sont visibles
+export async function lastActive(ids) {
+  const out = new Map();
+  if (!ids.length) return out;
+  const r = await sb.from("presence").select("user_id,last_active,visible").in("user_id", ids);
+  fail(r.error);
+  const now = Date.now();
+  (r.data || []).forEach((x) => { if (x.visible) out.set(x.user_id, Math.max(0, now - new Date(x.last_active).getTime())); });
+  return out;
+}

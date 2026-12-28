@@ -103,16 +103,26 @@
 
       <section id="v-messages" class="view" hidden>
         <div id="msg-list-pane">
-          <div class="subhead"><h1>Messages</h1></div>
+          <div class="subhead"><h1>Messages</h1><button type="button" id="msg-search-btn" class="round" aria-label="Chercher une discussion">🔍</button></div>
+          <input id="msg-search" type="text" placeholder="Chercher une discussion" maxlength="50" hidden>
           <div class="card"><div id="online-strip" class="strip"></div></div>
           <div class="card" id="chat-new-card" hidden><h2>Écrire à un ami</h2><div id="chat-friends"></div></div>
           <div class="card"><div id="chat-list"></div></div>
           <button type="button" id="msg-new" class="fab" aria-label="Nouveau message">＋</button>
         </div>
         <div id="msg-chat-pane" hidden>
-          <div class="chat-head"><button type="button" class="chip" data-act="chat-back">← Retour</button><b id="chat-title"></b></div>
+          <div class="chat-head">
+            <button type="button" class="round" data-act="chat-back" aria-label="Retour">←</button>
+            <span id="chat-ava"></span>
+            <div class="grow"><b id="chat-title"></b><small id="chat-status" class="muted"></small></div>
+          </div>
           <div id="chat-box" class="chat-box"></div>
-          <form id="chat-form" class="row-form chat-form"><input id="chat-input" type="text" maxlength="500" placeholder="Écrire un message" autocomplete="off" required><button class="btn small" type="submit">Envoyer</button></form>
+          <div id="emoji-bar" class="emoji-bar" hidden></div>
+          <form id="chat-form" class="chat-form">
+            <button type="button" id="emoji-btn" class="round" aria-label="Émojis">😊</button>
+            <input id="chat-input" type="text" maxlength="500" placeholder="Message" autocomplete="off">
+            <button type="submit" id="chat-send" class="round send" aria-label="Envoyer">👍</button>
+          </form>
         </div>
       </section>
       <section id="v-jobs" class="view" hidden>
