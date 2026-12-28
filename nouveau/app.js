@@ -114,7 +114,6 @@ $("recovery-form").onsubmit = async (e) => {
 
 // ---------- Accueil : publier et lire ----------
 async function loadHome() {
-  renderProfilePage($("home-profile"), me.id, true, "home").catch(() => {});
   const posts = await F.loadFeed(me.id, { basic, limit: 20 });
   feed = posts;
   if (!basic) {
@@ -479,7 +478,6 @@ function showProfile() {
   $("p-first").value = profile.first_name || ""; $("p-last").value = profile.last_name || "";
   $("p-country").value = profile.country || ""; $("p-bio").value = profile.bio || "";
   safe(() => renderProfilePage($("pf"), me.id, true));
-  safe(() => renderProfilePage($("home-profile"), me.id, true, "home"));
 }
 $("profile-form").onsubmit = (e) => {
   e.preventDefault();
@@ -499,6 +497,15 @@ $("p-cover-file").onchange = async (e) => {
   await safe(async () => { const d = await P.shrinkImage(f, 640, 90000); await P.saveCover(me.id, d); showProfile(); say("Couverture enregistrée."); });
   e.target.value = "";
 };
+
+// ---------- Zone « À quoi pensez-vous ? » : compacte, s'ouvre quand on écrit ----------
+const compo = $("composer");
+const openCompo = () => compo.classList.add("open");
+const closeCompoIfEmpty = () => { if (!compo.contains(document.activeElement) && !$("c-text").value.trim() && $("c-preview").hidden) compo.classList.remove("open"); };
+$("c-text").addEventListener("focus", openCompo);
+$("c-photo").addEventListener("change", openCompo);
+compo.addEventListener("focusout", () => setTimeout(closeCompoIfEmpty, 250));
+compo.addEventListener("submit", () => setTimeout(closeCompoIfEmpty, 900));
 
 // ---------- Traducteur (application externe, chargée seulement quand on le demande) ----------
 $("tr-show").onclick = () => {

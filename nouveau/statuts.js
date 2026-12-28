@@ -24,14 +24,22 @@ export function initStatuts(c) {
   $("st-cancel").addEventListener("click", closeComposer);
 }
 
+const JPEG = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/;
+
 export async function refreshStatuts() {
   groups = await S.loadStories(ctx.me().id, { basic: ctx.basic() });
   const me = ctx.me().id, e = ctx.esc;
   const mine = groups.find((g) => g.author_id === me);
-  let h = '<button type="button" data-st="new"><div class="ava add">＋</div><small>Votre statut</small></button>';
+  let h = '<button type="button" class="stile newtile" data-st="new"><div class="top">' + ctx.ava(me, ctx.profile().name, false, "tile") + '</div><div class="plus">＋</div><span class="lbl">Créer un statut</span></button>';
   groups.forEach((g) => {
     const isMe = g.author_id === me;
-    h += '<button type="button" data-st="' + e(g.author_id) + '"><div class="ring">' + ctx.ava(g.author_id, g.name, false) + "</div><small>" + e(isMe ? "Mon statut (" + g.items.length + ")" : g.name) + "</small></button>";
+    const last = g.items[g.items.length - 1];
+    const pic = [...g.items].reverse().find((x) => x.photo && JPEG.test(x.photo));
+    const col = S.COLORS.includes(last.bg) ? last.bg : S.COLORS[0];
+    const style = pic ? "background-image:url(" + pic.photo + ")" : "background:" + col;
+    const snippet = !pic && last.text && last.kind === "text" ? '<i class="snip">' + e(last.text.slice(0, 60)) + "</i>" : "";
+    h += '<button type="button" class="stile" data-st="' + e(g.author_id) + '" style="' + style + '"><b class="cnt">' + g.items.length + "</b>" + snippet +
+      '<span class="lbl">' + e(isMe ? "Mon statut (" + g.items.length + ")" : g.name) + "</span></button>";
   });
   $("st-strip").innerHTML = h;
   $("st-card").hidden = false;
