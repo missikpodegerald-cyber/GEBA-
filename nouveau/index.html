@@ -190,10 +190,13 @@
       </section>
 
       <section id="v-profile" class="view" hidden>
-        <div class="card center">
+        <div class="card center profile-top">
+          <div id="p-cover" class="cover"></div>
           <div id="p-ava" class="ava huge"></div>
           <h1 id="p-name"></h1>
+          <p id="p-counts" class="muted"></p>
           <label class="chip">📷 Photo de profil<input id="p-photo" type="file" accept="image/*" hidden></label>
+          <label class="chip">🖼️ Photo de couverture<input id="p-cover-file" type="file" accept="image/*" hidden></label>
         </div>
         <form id="profile-form" class="card">
           <h2>Modifier mon profil</h2>
@@ -207,7 +210,7 @@
 
       <section id="v-member" class="view" hidden>
         <button type="button" class="chip" data-act="back">← Retour</button>
-        <div id="member" class="card center"></div>
+        <div id="member" class="card center profile-top"></div>
       </section>
     </main>
   </div>

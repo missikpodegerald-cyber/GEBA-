@@ -190,3 +190,9 @@ a.chip { text-decoration:none; }
 #v-messages[hidden] ~ .fab, .fab[hidden] { display:none; }
 .row.unread span.muted { font-weight:700; color:var(--text); }
 .creator { text-align:center; font-size:.85rem; margin:12px 0; }
+
+/* Profil : couverture et photo par-dessus */
+.profile-top { padding-top:0; overflow:hidden; }
+.cover { height:140px; margin:0 -14px; background:var(--chip) center/cover no-repeat; display:flex; align-items:center; justify-content:center; color:var(--muted); font-size:.9rem; }
+.cover .nophoto { margin:0; }
+.profile-top .ava.huge { margin:-48px auto 8px; border:4px solid var(--card); position:relative; z-index:1; }

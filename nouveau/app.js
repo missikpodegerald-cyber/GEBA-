@@ -366,18 +366,29 @@ $("search-form").onsubmit = (e) => {
   });
 };
 
+// Couverture : chargée seulement si le mode basique est désactivé, sinon sur demande
+async function paintCover(el, id) {
+  el.style.backgroundImage = ""; el.innerHTML = "";
+  if (basic) { el.innerHTML = '<button type="button" class="nophoto" data-act="show-cover" data-id="' + esc(id) + '">🖼️ Touchez pour voir la couverture</button>'; return; }
+  const c = await P.getCover(id);
+  if (okCover(c)) el.style.backgroundImage = "url(" + c + ")";
+}
+const okCover = (s) => typeof s === "string" && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(s);
+
 async function showMember(id) {
-  const [prof, ph, rel] = await Promise.all([P.getProfile(id), basic ? {} : P.getPhotos([id]), P.loadRelations(me.id)]);
+  const [prof, ph, rel, nPosts] = await Promise.all([P.getProfile(id), basic ? {} : P.getPhotos([id]), P.loadRelations(me.id), F.countPosts(id)]);
   Object.assign(photos, ph);
   const isFriend = rel.friends.some((f) => f.id === id);
   let html = '<p class="muted">Profil introuvable ou masqué.</p>';
   if (prof) {
     const bioOk = !prof.bio_private || isFriend || id === me.id;
-    html = ava(id, prof.name, false, "huge") + "<h1>" + esc(prof.name) + '</h1><p class="muted">' + esc(prof.country || "Pays non indiqué") + "</p><p>" +
+    html = '<div id="mb-cover" class="cover"></div>' + ava(id, prof.name, false, "huge") + "<h1>" + esc(prof.name) + '</h1><p class="muted">' + esc(prof.country || "Pays non indiqué") +
+      " · " + nPosts + (nPosts > 1 ? " publications" : " publication") + "</p><p>" +
       (bioOk ? esc(prof.bio || "Pas de biographie.") : "<i>La biographie est visible seulement par ses amis.</i>") + "</p>";
   }
   $("member").innerHTML = html;
   go("member");
+  if (prof) paintCover($("mb-cover"), id).catch(() => {});
 }
 
 // ---------- Profil et menu ----------
@@ -393,6 +404,11 @@ function showProfile() {
   el.style.backgroundImage = okImg(ph) ? "url(" + ph + ")" : ""; el.textContent = okImg(ph) ? "" : profile.name.charAt(0).toUpperCase();
   $("p-first").value = profile.first_name || ""; $("p-last").value = profile.last_name || "";
   $("p-country").value = profile.country || ""; $("p-bio").value = profile.bio || "";
+  paintCover($("p-cover"), me.id).catch(() => {});
+  Promise.all([F.countPosts(me.id), P.loadRelations(me.id)]).then(([n, rel]) => {
+    const f = rel.friends.length;
+    $("p-counts").textContent = f + (f > 1 ? " ami(e)s" : " ami(e)") + " · " + n + (n > 1 ? " publications" : " publication");
+  }).catch(() => {});
 }
 $("profile-form").onsubmit = (e) => {
   e.preventDefault();
@@ -404,6 +420,12 @@ $("profile-form").onsubmit = (e) => {
 $("p-photo").onchange = async (e) => {
   const f = e.target.files[0]; if (!f) return;
   await safe(async () => { const d = await P.shrinkImage(f); await P.savePhoto(me.id, d); photos[me.id] = d; showProfile(); say("Photo enregistrée."); });
+  e.target.value = "";
+};
+
+$("p-cover-file").onchange = async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  await safe(async () => { const d = await P.shrinkImage(f, 640, 90000); await P.saveCover(me.id, d); showProfile(); say("Couverture enregistrée."); });
   e.target.value = "";
 };
 
@@ -429,6 +451,10 @@ document.addEventListener("click", (ev) => {
   }
   const a = ev.target.closest("[data-act]"); if (!a || a.closest("#feed")) return;
   const act = a.dataset.act;
+  if (act === "show-cover") return safe(async () => {
+    const box = a.parentElement, c = await P.getCover(a.dataset.id);
+    if (okCover(c)) { box.innerHTML = ""; box.style.backgroundImage = "url(" + c + ")"; } else { box.textContent = "Pas de couverture."; }
+  });
   if (act === "toggle-basic") setBasic(!basic);
   if (act === "back") go(lastView);
   if (act === "new-post") { go("home"); setTimeout(() => $("c-text").focus(), 50); }

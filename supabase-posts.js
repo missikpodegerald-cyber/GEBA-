@@ -106,3 +106,10 @@ export async function deleteComment(id) {
   const r = await sb.from("comments").delete().eq("id", id);
   fail(r.error);
 }
+
+// Nombre de publications d'un membre que JE peux voir (la base filtre selon l'audience)
+export async function countPosts(authorId) {
+  const r = await sb.from("posts").select("id", { count: "exact", head: true }).eq("author_id", authorId);
+  fail(r.error);
+  return r.count || 0;
+}

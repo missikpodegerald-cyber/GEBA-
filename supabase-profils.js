@@ -170,3 +170,14 @@ export async function suggestMembers(me, excludeIds = [], limit = 30) {
   for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
   return list.slice(0, limit);
 }
+
+// Photo de couverture : lisible par tous les membres connectés (comme la photo de profil)
+export async function saveCover(me, dataUrl) {
+  const r = await sb.from("avatars").upsert({ user_id: me, cover: dataUrl }, { onConflict: "user_id" });
+  fail(r.error);
+}
+export async function getCover(id) {
+  const r = await sb.from("avatars").select("cover").eq("user_id", id).maybeSingle();
+  fail(r.error);
+  return r.data && r.data.cover ? r.data.cover : "";
+}
