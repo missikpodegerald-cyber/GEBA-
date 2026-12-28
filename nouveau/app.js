@@ -407,6 +407,18 @@ $("p-photo").onchange = async (e) => {
   e.target.value = "";
 };
 
+// ---------- Traducteur (application externe, chargée seulement quand on le demande) ----------
+$("tr-show").onclick = () => {
+  const box = $("tr-box");
+  if (!box.hidden) { box.hidden = true; box.innerHTML = ""; $("tr-show").textContent = "Afficher ici, dans GEBA"; return; }
+  const f = document.createElement("iframe");
+  f.src = "https://astounding-cupcake-3a311e.netlify.app/";
+  f.title = "Traducteur vocal"; f.allow = "microphone"; f.loading = "lazy";
+  f.style.cssText = "width:100%;height:70vh;border:0;border-radius:10px";
+  box.innerHTML = ""; box.appendChild(f); box.hidden = false;
+  $("tr-show").textContent = "Masquer le traducteur";
+};
+
 // ---------- Boutons généraux ----------
 document.addEventListener("click", (ev) => {
   const g = ev.target.closest("[data-go]");

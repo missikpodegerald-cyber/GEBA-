@@ -138,6 +138,17 @@
         <button id="mk-more" type="button" class="btn light" data-act="more" hidden>Voir plus</button>
       </section>
 
+      <section id="v-translate" class="view" hidden>
+        <div class="subhead"><h1>Traducteur</h1></div>
+        <div class="card">
+          <p>Parlez dans le micro : votre voix est traduite en direct. Pour qu'une autre personne écoute la traduction, créez une salle et partagez-lui le code.</p>
+          <a class="btn" href="https://astounding-cupcake-3a311e.netlify.app/" target="_blank" rel="noopener">Ouvrir le traducteur</a>
+          <button type="button" id="tr-show" class="btn light" style="margin-top:8px">Afficher ici, dans GEBA</button>
+          <p class="muted">Le traducteur utilise le micro et des données mobiles. Si le micro ne marche pas ici, utilisez « Ouvrir le traducteur ».</p>
+        </div>
+        <div id="tr-box" class="card" hidden></div>
+      </section>
+
       <section id="v-groups" class="view" hidden>
         <div id="g-list-pane">
           <div class="card"><h2>Créer un groupe</h2>
@@ -162,6 +173,7 @@
           <button type="button" class="tile" data-go="market"><span>🛍️</span>Vendre</button>
           <button type="button" class="tile" data-go="groups"><span>👪</span>Groupes</button>
           <button type="button" class="tile" data-go="alerts"><span>🔔</span>Alertes</button>
+          <button type="button" class="tile" data-go="translate"><span>🌐</span>Traducteur</button>
           <button type="button" class="tile" data-act="toggle-basic"><span>🪶</span><i id="m-basic">Mode basique : non</i></button>
         </div>
         <details class="card"><summary>⚙️ Paramètres et confidentialité</summary>
