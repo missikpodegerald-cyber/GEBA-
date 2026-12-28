@@ -6,7 +6,7 @@ import { sb, errorText, signUp, signIn, signOut, resetPassword, setNewPassword, 
 import * as P from "../supabase-profils.js";
 import * as F from "../supabase-posts.js";
 import { initEmplois, openEmplois } from "./emplois.js";
-import { initSocial, openMessages, openAlerts, refreshMessageBadge, refreshAlertBadge, stopSocial } from "./social.js";
+import { initSocial, openChatWith, openMessages, openAlerts, refreshMessageBadge, refreshAlertBadge, stopSocial } from "./social.js";
 import * as C from "../supabase-chat.js";
 import { initVendre, openVendre, checkAdmin } from "./vendre.js";
 import { initGroupes, openGroupes } from "./groupes.js";
@@ -376,19 +376,93 @@ async function paintCover(el, id) {
 const okCover = (s) => typeof s === "string" && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(s);
 
 async function showMember(id) {
-  const [prof, ph, rel, nPosts] = await Promise.all([P.getProfile(id), basic ? {} : P.getPhotos([id]), P.loadRelations(me.id), F.countPosts(id)]);
-  Object.assign(photos, ph);
-  const isFriend = rel.friends.some((f) => f.id === id);
-  let html = '<p class="muted">Profil introuvable ou masqué.</p>';
-  if (prof) {
-    const bioOk = !prof.bio_private || isFriend || id === me.id;
-    html = '<div id="mb-cover" class="cover"></div>' + ava(id, prof.name, false, "huge") + "<h1>" + esc(prof.name) + '</h1><p class="muted">' + esc(prof.country || "Pays non indiqué") +
-      " · " + nPosts + (nPosts > 1 ? " publications" : " publication") + "</p><p>" +
-      (bioOk ? esc(prof.bio || "Pas de biographie.") : "<i>La biographie est visible seulement par ses amis.</i>") + "</p>";
-  }
-  $("member").innerHTML = html;
+  if (id === me.id) { go("profile"); return; }
+  $("member").innerHTML = '<p class="muted center">Chargement…</p>';
   go("member");
-  if (prof) paintCover($("mb-cover"), id).catch(() => {});
+  await renderProfilePage($("member"), id, false);
+}
+
+// ---------- Page de profil (comme sur Facebook) ----------
+const fmtBirth = (iso) => { try { return new Date(iso + "T12:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }); } catch (e) { return iso; } };
+
+async function renderProfilePage(box, id, isMe) {
+  const pre = isMe ? "p" : "mb";
+  const [prof, rel, nPosts, ph, birth] = await Promise.all([
+    P.getProfile(id), P.loadRelations(me.id), F.countPosts(id), basic ? {} : P.getPhotos([id]), isMe ? P.getMyBirth(me.id) : ""]);
+  Object.assign(photos, ph);
+  if (!prof) { box.innerHTML = '<p class="muted center">Profil introuvable ou masqué.</p>'; return; }
+  const isFriend = rel.friends.some((f) => f.id === id), inc = rel.incoming.some((f) => f.id === id), out = rel.outgoing.some((f) => f.id === id);
+  const bioOk = !prof.bio_private || isFriend || isMe;
+  const nTxt = nPosts + (nPosts > 1 ? " publications" : " publication");
+  let counts = nTxt;
+  if (isMe) { const f = rel.friends.length; counts = f + (f > 1 ? " ami(e)s" : " ami(e)") + " · " + nTxt; }
+  else if (prof.country) counts = prof.country + " · " + nTxt;
+  let buttons = "";
+  if (isMe) buttons = '<button type="button" class="btn" data-act="pf-story">＋ Ajouter à la story</button><button type="button" class="btn light" data-act="pf-edit">✏️ Modifier le profil</button>';
+  else buttons = '<button type="button" class="btn" data-act="pf-chat">💬 Écrire</button>' +
+    (isFriend ? '<button type="button" class="btn light" data-act="pf-remove">✓ Amis · Retirer</button>'
+      : inc ? '<button type="button" class="btn light" data-act="pf-accept">Accepter la demande</button>'
+      : out ? '<button type="button" class="btn light" data-act="pf-cancel">Annuler la demande</button>'
+      : '<button type="button" class="btn light" data-act="pf-add">＋ Ajouter</button>');
+  let info = "";
+  if (isMe && birth) info += '<p>🎂 ' + esc(fmtBirth(birth)) + "</p>";
+  info += "<p>📍 " + esc(prof.country || "Pays non indiqué") + "</p>";
+  info += "<p>" + (bioOk ? esc(prof.bio || "Pas de biographie.") : "<i>La biographie est visible seulement par ses amis.</i>") + "</p>";
+  let friendsHtml = "";
+  if (isMe && rel.friends.length) {
+    if (!basic) Object.assign(photos, await P.getPhotos(rel.friends.slice(0, 6).map((f) => f.id)));
+    friendsHtml = '<div class="pfblock"><div class="pfhead"><h2>Ami(e)s</h2><button type="button" class="linkbtn" data-act="pf-allfriends">Voir tout</button></div><div class="pfgrid">' +
+      rel.friends.slice(0, 6).map((f) => '<button type="button" class="pfitem" data-act="pf-open" data-id="' + esc(f.id) + '">' + ava(f.id, f.name, false) + "<small>" + esc(f.name) + "</small></button>").join("") + "</div></div>";
+  }
+  box.dataset.pid = id; box.dataset.name = prof.name; box.dataset.me = isMe ? "1" : "";
+  const cam = (target, cls) => isMe ? '<label class="cambtn ' + cls + '" for="' + target + '" aria-label="Changer la photo">📷</label>' : "";
+  box.innerHTML = '<div class="coverwrap"><div id="' + pre + '-cover" class="cover"></div>' + cam("p-cover-file", "cov") + "</div>" +
+    '<div class="avrow">' + ava(id, prof.name, false, "huge") + cam("p-photo", "av") + "</div>" +
+    "<h1>" + esc(prof.name) + '</h1><p id="' + pre + '-counts" class="muted">' + esc(counts) + "</p>" +
+    '<div class="pfbtns">' + buttons + "</div>" +
+    '<div class="pftabs"><button type="button" class="on" data-act="pf-tab" data-tab="all">Tous</button><button type="button" data-act="pf-tab" data-tab="photos">Photos</button></div>' +
+    '<div class="pfblock"><h2>Informations personnelles</h2>' + info + "</div>" + friendsHtml +
+    '<div id="' + pre + '-body" class="pfbody"></div>';
+  paintCover($(pre + "-cover"), id).catch(() => {});
+  await renderProfileBody(box, id, "all");
+}
+
+async function renderProfileBody(box, id, tab) {
+  const body = box.querySelector(".pfbody"); if (!body) return;
+  box.querySelectorAll("[data-act=pf-tab]").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
+  if (tab === "photos") {
+    if (basic) { body.innerHTML = '<button type="button" class="nophoto" data-act="pf-photos">📷 Touchez pour voir les photos</button>'; return; }
+    await loadPhotoGrid(body, id); return;
+  }
+  const list = await F.loadUserPosts(id, { basic });
+  body.innerHTML = list.length ? list.map((p) => {
+    let pic = "";
+    if (p.has_photo) pic = basic ? '<button type="button" class="nophoto" data-act="pf-photo" data-id="' + esc(p.id) + '">📷 Touchez pour voir la photo</button>'
+      : okImg(p.photo) ? '<img class="pic" alt="Photo de la publication" src="' + p.photo + '">' : "";
+    return '<article class="card post mini"><div class="meta">' + when(p.created_at) + (p.audience === "friends" ? " · 👥 Amis" : " · 🌍 Public") + "</div>" + (p.text ? "<p>" + esc(p.text) + "</p>" : "") + pic + "</article>";
+  }).join("") : '<p class="muted center">Aucune publication à afficher.</p>';
+}
+async function loadPhotoGrid(body, id) {
+  const list = await F.loadUserPhotos(id);
+  body.innerHTML = list.length ? '<div class="photogrid">' + list.filter((x) => okImg(x.photo)).map((x) => '<img alt="Photo" src="' + x.photo + '">').join("") + "</div>" : '<p class="muted center">Aucune photo.</p>';
+}
+
+async function profileAction(act, a) {
+  const box = a.closest("[data-pid]"); if (!box && act !== "pf-open" && act !== "pf-allfriends") return;
+  const id = box && box.dataset.pid, isMe = box && box.dataset.me === "1";
+  const again = () => renderProfilePage(box, id, isMe);
+  if (act === "pf-tab") return renderProfileBody(box, id, a.dataset.tab);
+  if (act === "pf-photo") { const d = await F.getPostPhoto(a.dataset.id); a.outerHTML = okImg(d) ? '<img class="pic" alt="Photo de la publication" src="' + d + '">' : "<p class=\"muted\">Photo indisponible.</p>"; return; }
+  if (act === "pf-photos") return loadPhotoGrid(box.querySelector(".pfbody"), id);
+  if (act === "pf-open") return showMember(a.dataset.id);
+  if (act === "pf-allfriends") { go("friends"); setFrTab("friends"); return; }
+  if (act === "pf-edit") { const f = $("profile-form"); f.hidden = !f.hidden; if (!f.hidden) f.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+  if (act === "pf-story") { go("home"); setTimeout(() => { const b = document.querySelector('[data-st="new"]'); if (b) b.click(); else say("Touchez « Votre statut » en haut de l'Accueil."); }, 400); return; }
+  if (act === "pf-chat") { go("messages"); setTimeout(() => safe(() => openChatWith(id, box.dataset.name)), 60); return; }
+  if (act === "pf-add") { const r = await P.sendFriendRequest(me.id, id); say({ sent: "Demande envoyée.", "already-sent": "Demande déjà envoyée.", "already-friends": "Vous êtes déjà amis.", accepted: "Vous êtes maintenant amis." }[r]); await refreshFriends(); return again(); }
+  if (act === "pf-accept") { await P.acceptRequest(me.id, id); await refreshFriends(); return again(); }
+  if (act === "pf-cancel") { await P.removeRelation(me.id, id); await refreshFriends(); return again(); }
+  if (act === "pf-remove") { if (!confirm("Retirer " + box.dataset.name + " de vos amis ?")) return; await P.removeRelation(me.id, id); await refreshFriends(); return again(); }
 }
 
 // ---------- Profil et menu ----------
@@ -399,16 +473,9 @@ function showMenu() {
   $("m-basic").textContent = "Mode basique : " + (basic ? "oui" : "non");
 }
 function showProfile() {
-  $("p-name").textContent = profile.name;
-  const el = $("p-ava"), ph = photos[me.id];
-  el.style.backgroundImage = okImg(ph) ? "url(" + ph + ")" : ""; el.textContent = okImg(ph) ? "" : profile.name.charAt(0).toUpperCase();
   $("p-first").value = profile.first_name || ""; $("p-last").value = profile.last_name || "";
   $("p-country").value = profile.country || ""; $("p-bio").value = profile.bio || "";
-  paintCover($("p-cover"), me.id).catch(() => {});
-  Promise.all([F.countPosts(me.id), P.loadRelations(me.id)]).then(([n, rel]) => {
-    const f = rel.friends.length;
-    $("p-counts").textContent = f + (f > 1 ? " ami(e)s" : " ami(e)") + " · " + n + (n > 1 ? " publications" : " publication");
-  }).catch(() => {});
+  safe(() => renderProfilePage($("pf"), me.id, true));
 }
 $("profile-form").onsubmit = (e) => {
   e.preventDefault();
@@ -451,6 +518,7 @@ document.addEventListener("click", (ev) => {
   }
   const a = ev.target.closest("[data-act]"); if (!a || a.closest("#feed")) return;
   const act = a.dataset.act;
+  if (act.startsWith("pf-")) return safe(() => profileAction(act, a));
   if (act === "show-cover") return safe(async () => {
     const box = a.parentElement, c = await P.getCover(a.dataset.id);
     if (okCover(c)) { box.innerHTML = ""; box.style.backgroundImage = "url(" + c + ")"; } else { box.textContent = "Pas de couverture."; }
@@ -484,7 +552,7 @@ async function start(session) {
     photos = await P.getPhotos([me.id]);
     basic = loadBasic(); $("basic-bar").hidden = !basic;
     $("auth").hidden = true; $("shell").hidden = false;
-    $("c-name").textContent = profile.name; $("c-ava").outerHTML = ava(me.id, profile.name).replace('class="ava "', 'id="c-ava" class="ava"');
+    $("c-name").textContent = profile.name; $("c-ava").outerHTML = ava(me.id, profile.name).replace('class="ava "', 'id="c-ava" class="ava" data-go="profile" role="button" aria-label="Mon profil" style="cursor:pointer"');
     go("home");
     await loadHome();
     await refreshFriends();

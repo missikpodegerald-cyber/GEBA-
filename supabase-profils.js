@@ -192,3 +192,9 @@ export async function lastActive(ids) {
   (r.data || []).forEach((x) => { if (x.visible) out.set(x.user_id, Math.max(0, now - new Date(x.last_active).getTime())); });
   return out;
 }
+
+export async function getMyBirth(me) {
+  const r = await sb.from("profiles_private").select("birth").eq("id", me).maybeSingle();
+  fail(r.error);
+  return r.data && r.data.birth ? r.data.birth : "";
+}

@@ -113,3 +113,18 @@ export async function countPosts(authorId) {
   fail(r.error);
   return r.count || 0;
 }
+
+// Publications d'un membre que JE peux voir (la base filtre selon l'audience)
+export async function loadUserPosts(authorId, { basic = false, limit = 15 } = {}) {
+  const r = await sb.from("posts").select(basic ? BASE_COLS : BASE_COLS + ",photo")
+    .eq("author_id", authorId).order("created_at", { ascending: false }).limit(limit);
+  fail(r.error);
+  return r.data || [];
+}
+// Photos des publications d'un membre (id + image)
+export async function loadUserPhotos(authorId, limit = 12) {
+  const r = await sb.from("posts").select("id,photo").eq("author_id", authorId).eq("has_photo", true)
+    .order("created_at", { ascending: false }).limit(limit);
+  fail(r.error);
+  return (r.data || []).filter((x) => x.photo);
+}

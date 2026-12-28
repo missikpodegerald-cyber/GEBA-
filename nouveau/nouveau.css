@@ -224,3 +224,30 @@ a.chip { text-decoration:none; }
 .tick { flex:none; width:18px; height:18px; border-radius:50%; border:1.5px solid var(--muted); color:var(--muted); font-size:.65rem; display:flex; align-items:center; justify-content:center; }
 .tick.seen { border-color:var(--sent); color:var(--sent); }
 .ava.mini { width:16px; height:16px; }
+
+/* Page de profil */
+.avrow { position:relative; width:104px; margin:0 auto; }
+.avrow .ava.huge { margin:-52px auto 8px; }
+.cambtn { position:absolute; display:flex; align-items:center; justify-content:center; width:34px; height:34px; border-radius:50%; background:var(--chip); border:2px solid var(--card); cursor:pointer; font-size:1rem; z-index:2; }
+.cambtn.cov { right:10px; bottom:10px; }
+.cambtn.av { right:-2px; bottom:4px; }
+.pfbtns { display:flex; flex-direction:column; gap:8px; margin:10px 0; text-align:left; }
+.pftabs { display:flex; border-bottom:1px solid var(--line); margin:6px -14px 0; }
+.pftabs button { flex:1; border:0; background:none; padding:12px; font:inherit; font-weight:600; color:var(--muted); cursor:pointer; border-bottom:3px solid transparent; }
+.pftabs button.on { color:var(--brand); border-bottom-color:var(--brand); }
+.pfblock { text-align:left; padding:10px 0; border-bottom:1px solid var(--line); }
+.pfblock h2 { margin:0 0 6px; font-size:1.1rem; }
+.pfblock p { margin:4px 0; }
+.pfhead { display:flex; justify-content:space-between; align-items:center; }
+.linkbtn { border:0; background:none; color:var(--brand); font:inherit; font-weight:600; cursor:pointer; }
+.pfgrid { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:8px; }
+.pfitem { border:0; background:none; color:var(--text); font:inherit; cursor:pointer; text-align:center; }
+.pfitem .ava { width:64px; height:64px; margin:0 auto 4px; }
+.pfitem small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.pfbody { text-align:left; margin-top:10px; }
+.post.mini { margin:0 0 10px; box-shadow:none; border:1px solid var(--line); }
+.photogrid { display:grid; grid-template-columns:repeat(3,1fr); gap:3px; }
+.photogrid img { width:100%; aspect-ratio:1; object-fit:cover; border-radius:4px; }
+.coverwrap { position:relative; }
+.profile-top h1, .profile-top > p, .profile-top > .pfbtns { text-align:center; }
+.profile-top .pftabs { margin-top:10px; }

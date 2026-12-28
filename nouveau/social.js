@@ -87,6 +87,8 @@ async function openChat(otherId, name) {
   setTimeout(() => $("chat-input").focus(), 50);
 }
 
+export function openChatWith(id, name) { return openChat(id, name); }
+
 function closeChat() { stopPoll(); current = null; other = null; }
 
 function statusText(ms) {
