@@ -563,7 +563,7 @@ async function start(session) {
     photos = await P.getPhotos([me.id]);
     basic = loadBasic(); $("basic-bar").hidden = !basic;
     $("auth").hidden = true; $("shell").hidden = false;
-    $("c-name").textContent = profile.name; $("c-ava").outerHTML = ava(me.id, profile.name).replace('class="ava "', 'id="c-ava" class="ava" data-go="profile" role="button" aria-label="Mon profil" style="cursor:pointer"');
+    $("c-name").textContent = profile.name; $("c-ava").outerHTML = ava(me.id, profile.name, true).replace('class="ava "', 'id="c-ava" class="ava" data-go="profile" role="button" aria-label="Mon profil" style="cursor:pointer"');
     go("home");
     await loadHome();
     await refreshFriends();
