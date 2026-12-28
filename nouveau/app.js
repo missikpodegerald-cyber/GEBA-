@@ -2,7 +2,7 @@
 // GEBA - Nouvelle version en essai (Supabase)
 // Chaque texte venant d'un membre passe par esc() avant d'être affiché.
 // =====================================================
-import { sb, errorText, signUp, signIn, signOut, resetPassword, setNewPassword, ensureProfile } from "../supabase-auth.js";
+import { sb, errorText, signUp, signIn, signOut, resetPassword, setNewPassword, ensureProfile, ensurePrivate } from "../supabase-auth.js";
 import * as P from "../supabase-profils.js";
 import * as F from "../supabase-posts.js";
 import { initEmplois, openEmplois } from "./emplois.js";
@@ -73,10 +73,16 @@ function setSignup(on) {
   signupMode = on;
   $("tab-login").classList.toggle("on", !on); $("tab-signup").classList.toggle("on", on);
   $("a-name").hidden = !on; $("a-name").required = on;
+  $("a-birth").hidden = !on; $("a-birth").required = on; $("a-gender").hidden = !on;
   $("a-submit").textContent = on ? "Créer mon compte" : "Se connecter";
   $("a-pass").autocomplete = on ? "new-password" : "current-password";
   $("a-forgot").hidden = on; $("a-error").textContent = ""; $("a-info").textContent = "";
 }
+// Met les / tout seul pendant la frappe : 25032008 devient 25/03/2008
+$("a-birth").addEventListener("input", () => {
+  const d = $("a-birth").value.replace(/\D/g, "").slice(0, 8);
+  $("a-birth").value = d.length > 4 ? d.slice(0, 2) + "/" + d.slice(2, 4) + "/" + d.slice(4) : d.length > 2 ? d.slice(0, 2) + "/" + d.slice(2) : d;
+});
 $("tab-login").onclick = () => setSignup(false);
 $("tab-signup").onclick = () => setSignup(true);
 
@@ -86,9 +92,9 @@ $("auth-form").onsubmit = async (e) => {
   const email = $("a-email").value.trim(), pass = $("a-pass").value;
   try {
     if (signupMode) {
-      await signUp($("a-name").value, email, pass, location.origin + location.pathname);
-      $("a-info").textContent = "Compte créé. Ouvrez le lien reçu par e-mail (regardez aussi les spams), puis connectez-vous.";
+      await signUp($("a-name").value, email, pass, location.origin + location.pathname, { birth: $("a-birth").value, gender: $("a-gender").value });
       setSignup(false);
+      $("a-info").textContent = "Compte créé. Ouvrez le lien reçu par e-mail (regardez aussi les spams), puis connectez-vous.";
     } else {
       await signIn(email, pass);
     }
@@ -392,6 +398,7 @@ async function start(session) {
   me = session.user;
   try {
     profile = await ensureProfile(me);
+    ensurePrivate(me);
     profile = await P.getProfile(me.id);
     photos = await P.getPhotos([me.id]);
     basic = loadBasic(); $("basic-bar").hidden = !basic;

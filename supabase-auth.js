@@ -29,12 +29,31 @@ export function errorText(error) {
   return ERRORS[error.code] || "Erreur : " + (error.code || error.message || "inconnue");
 }
 
-// Inscription : le nom est gardé dans les métadonnées, le profil est créé à la première connexion
-export async function signUp(name, email, password, redirectTo) {
-  const { data, error } = await sb.auth.signUp({
-    email, password,
-    options: { data: { name: String(name || "").slice(0, 50) }, emailRedirectTo: redirectTo }
-  });
+// Date de naissance tapée par le membre : JJ/MM/AAAA (les / peuvent être remplacés par - ou .)
+export function parseBirthDate(text) {
+  const m = String(text || "").trim().match(/^(\d{1,2})[\/.\-\s](\d{1,2})[\/.\-\s](\d{4})$/);
+  if (!m) throw new Error("Écrivez votre date de naissance ainsi : JJ/MM/AAAA (par exemple 25/03/2008).");
+  const d = +m[1], mo = +m[2], y = +m[3];
+  const dt = new Date(Date.UTC(y, mo - 1, d));
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) throw new Error("Cette date n'existe pas. Vérifiez le jour et le mois.");
+  const now = new Date();
+  const limit = new Date(Date.UTC(now.getUTCFullYear() - 13, now.getUTCMonth(), now.getUTCDate()));
+  if (y < 1900) throw new Error("Vérifiez l'année de naissance.");
+  if (dt > limit) throw new Error("Il faut avoir au moins 13 ans pour utiliser GEBA.");
+  return dt.toISOString().slice(0, 10);
+}
+
+export const GENDERS = ["", "femme", "homme", "autre"];
+
+// Inscription : nom, date de naissance et genre sont gardés dans les métadonnées ;
+// le profil et les données privées sont créés à la première connexion
+export async function signUp(name, email, password, redirectTo, extra = {}) {
+  const meta = { name: String(name || "").slice(0, 50) };
+  if (extra.birth !== undefined) { // la page d'essai de connexion n'envoie pas ces champs
+    meta.birth = parseBirthDate(extra.birth);
+    meta.gender = GENDERS.includes(extra.gender) ? extra.gender : "";
+  }
+  const { data, error } = await sb.auth.signUp({ email, password, options: { data: meta, emailRedirectTo: redirectTo } });
   if (error) throw error;
   // Avec la confirmation d'e-mail, un e-mail déjà inscrit renvoie un utilisateur sans identité
   if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
@@ -74,6 +93,19 @@ export async function ensureProfile(user) {
   const made = await sb.from("profiles").insert({ id: user.id, name, country: "" }).select("id,name,country").single();
   if (made.error) throw made.error;
   return made.data;
+}
+
+// Données privées (visibles par le membre seul) : créées une fois, depuis l'inscription
+export async function ensurePrivate(user) {
+  try {
+    const found = await sb.from("profiles_private").select("id").eq("id", user.id).maybeSingle();
+    if (found.error || found.data) return;
+    const meta = user.user_metadata || {};
+    if (!meta.birth) return; // compte créé avant l'ajout de ces champs : rien à enregistrer
+    const birth = parseBirthDate(String(meta.birth).split("-").reverse().join("/"));
+    const gender = GENDERS.includes(meta.gender) ? meta.gender : "";
+    await sb.from("profiles_private").insert({ id: user.id, birth, gender });
+  } catch (_) { /* ne bloque jamais la connexion */ }
 }
 
 export function onAuth(callback) {

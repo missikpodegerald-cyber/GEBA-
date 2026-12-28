@@ -19,6 +19,10 @@
     </div>
     <form id="auth-form">
       <input id="a-name" type="text" placeholder="Nom complet" autocomplete="name" maxlength="50" hidden>
+      <input id="a-birth" type="text" inputmode="numeric" placeholder="Date de naissance (JJ/MM/AAAA)" autocomplete="bday" maxlength="10" hidden>
+      <select id="a-gender" aria-label="Genre" hidden>
+        <option value="">Genre : je préfère ne pas dire</option><option value="femme">Femme</option><option value="homme">Homme</option><option value="autre">Autre</option>
+      </select>
       <input id="a-email" type="email" placeholder="Adresse e-mail" autocomplete="email" required>
       <input id="a-pass" type="password" placeholder="Mot de passe (6 caractères min.)" minlength="6" autocomplete="current-password" required>
       <p id="a-error" class="error" role="alert"></p>
