@@ -37,7 +37,7 @@ function showError(error) {
   $("auth-error").textContent = ERRORS[error.code] || "Erreur : " + error.code;
 }
 
-// Chaque compte garde ses propres données de démonstration sur ce téléphone
+// Chaque compte garde ses propres données sur ce téléphone
 function useAccount(user) {
   if (data.uid !== user.uid) {
     const sameDemo = !data.uid && data.user && data.user.email === user.email;
@@ -68,7 +68,7 @@ onAuthStateChanged(auth, (user) => {
   start();
 });
 
-// Inscription et connexion (remplace la version de démonstration)
+// Inscription et connexion
 $("auth-form").onsubmit = async (event) => {
   event.preventDefault();
   const email = $("auth-email").value.trim();

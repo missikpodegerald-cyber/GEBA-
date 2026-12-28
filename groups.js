@@ -1,5 +1,5 @@
 // =====================================================
-// GEBA - Publications des amis et groupes (démonstration)
+// GEBA - Publications des amis et groupes
 // Ce fichier doit être chargé APRÈS app.js et friends.js
 // =====================================================
 

@@ -1,5 +1,5 @@
 // =====================================================
-// GEBA - Version 1 (démonstration, sans Firebase)
+// GEBA - Application principale
 // Les données restent uniquement dans VOTRE navigateur.
 // =====================================================
 
@@ -341,7 +341,7 @@ $("chat-form").onsubmit = (event) => {
   const owner = data;
   setTimeout(() => {
     if (data !== owner || !data.loggedIn) return;
-    data.chats[id].push({ me: false, text: "Réponse automatique de démonstration 🙂" });
+    data.chats[id].push({ me: false, text: "Réponse automatique 🙂" });
     notify("Nouveau message de " + person(id).name);
     if (currentChat === id) renderChat();
   }, 1200);

@@ -1,5 +1,5 @@
 // =====================================================
-// GEBA - Espace Emplois (démonstration)
+// GEBA - Espace Emplois
 // Ce fichier doit être chargé APRÈS app.js
 // =====================================================
 
