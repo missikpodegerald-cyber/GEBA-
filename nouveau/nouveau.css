@@ -189,3 +189,4 @@ a.chip { text-decoration:none; }
 .fab { position:fixed; right:18px; bottom:84px; width:54px; height:54px; border:0; border-radius:50%; background:var(--brand); color:#fff; font-size:1.6rem; box-shadow:0 4px 14px rgba(0,0,0,.25); cursor:pointer; z-index:5; }
 #v-messages[hidden] ~ .fab, .fab[hidden] { display:none; }
 .row.unread span.muted { font-weight:700; color:var(--text); }
+.creator { text-align:center; font-size:.85rem; margin:12px 0; }
