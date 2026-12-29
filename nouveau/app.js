@@ -40,6 +40,11 @@ function ava(id, name, online, cls) {
   return '<div class="ava ' + (cls || "") + '"' + style + ">" + (okImg(ph) ? "" : esc((name || "?").charAt(0).toUpperCase())) + (online ? '<span class="dot" title="En ligne"></span>' : "") + "</div>";
 }
 
+// Photo cliquable : ouvre le profil du membre
+function avaLink(id, name, online, cls) {
+  return ava(id, name, online, cls).replace('<div class="ava', '<div data-member="' + esc(id) + '" role="button" class="ava');
+}
+
 // ---------- Navigation ----------
 function go(name) {
   if (name !== "member") lastView = name;
@@ -150,7 +155,7 @@ function postHtml(p) {
   }
   const mine = p.author_id === me.id;
   return '<article class="card post" data-id="' + esc(p.id) + '">' +
-    '<header>' + ava(p.author_id, p.name) + '<div><b>' + esc(p.name) + '</b><div class="meta">' + when(p.created_at) + (p.audience === "friends" ? " · 👥 Amis" : " · 🌍 Public") + "</div></div></header>" +
+    '<header>' + avaLink(p.author_id, p.name) + '<div><b data-member="' + esc(p.author_id) + '">' + esc(p.name) + '</b><div class="meta">' + when(p.created_at) + (p.audience === "friends" ? " · 👥 Amis" : " · 🌍 Public") + "</div></div></header>" +
     (p.text ? "<p>" + esc(p.text) + "</p>" : "") + pic +
     rxSummary(p) +
     '<footer><button type="button" class="chip react-btn' + (p.mine ? " liked" : "") + '" data-act="like">' + rxLabel(p.mine) + "</button>" +
@@ -271,7 +276,7 @@ async function toggleComments(card, post) {
 function personRow(person, buttons, online) {
   const div = document.createElement("div");
   div.className = "row";
-  div.innerHTML = ava(person.id, person.name, online) + '<div class="grow"><b>' + esc(person.name) + '</b><span class="muted">' + esc(person.country || "") + (person.message ? " · " + esc(person.message) : "") + "</span></div>";
+  div.innerHTML = avaLink(person.id, person.name, online) + '<div class="grow"><b data-member="' + esc(person.id) + '">' + esc(person.name) + '</b><span class="muted">' + esc(person.country || "") + (person.message ? " · " + esc(person.message) : "") + "</span></div>";
   buttons.forEach(([label, fn, cls]) => {
     const b = document.createElement("button");
     b.type = "button"; b.className = "chip " + (cls || ""); b.textContent = label;
@@ -521,6 +526,8 @@ $("tr-show").onclick = () => {
 
 // ---------- Boutons généraux ----------
 document.addEventListener("click", (ev) => {
+  const mb = ev.target.closest("[data-member]");
+  if (mb && me) { ev.preventDefault(); safe(() => showMember(mb.dataset.member)); return; }
   const g = ev.target.closest("[data-go]");
   if (g) {
     go(g.dataset.go);
@@ -563,7 +570,7 @@ async function start(session) {
     photos = await P.getPhotos([me.id]);
     basic = loadBasic(); $("basic-bar").hidden = !basic;
     $("auth").hidden = true; $("shell").hidden = false;
-    $("c-name").textContent = profile.name; $("c-ava").outerHTML = ava(me.id, profile.name, true).replace('class="ava "', 'id="c-ava" class="ava" data-go="profile" role="button" aria-label="Mon profil" style="cursor:pointer"');
+    $("c-name").textContent = profile.name; $("c-ava").outerHTML = ava(me.id, profile.name, true).replace('class="ava "', 'id="c-ava" class="ava" data-go="profile" role="button" aria-label="Mon profil"');
     go("home");
     await loadHome();
     await refreshFriends();
