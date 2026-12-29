@@ -274,3 +274,9 @@ a.chip { text-decoration:none; }
 #st-strip .stile.newtile .lbl { text-align:center; color:var(--text); text-shadow:none; left:4px; right:4px; }
 
 [data-member], #c-ava { cursor: pointer; }
+
+.avrow .ava.huge, .coverwrap .cover { cursor: zoom-in; }
+.overlay.dark.imgview { display:flex; flex-direction:column; align-items:center; justify-content:center; padding:12px; z-index:60; }
+.overlay.dark.imgview[hidden] { display:none; }
+.imgview #img-close { position:absolute; top:12px; right:12px; z-index:1; }
+.imgview img { width:100%; max-height:100%; object-fit:contain; border-radius:6px; align-self:center; }

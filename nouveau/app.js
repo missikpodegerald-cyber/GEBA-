@@ -524,8 +524,32 @@ $("tr-show").onclick = () => {
   $("tr-show").textContent = "Masquer le traducteur";
 };
 
+// ---------- Photo en grand ----------
+function openViewer(src) {
+  if (!okImg(src)) return false;
+  $("img-big").src = src; $("img-viewer").hidden = false; return true;
+}
+function closeViewer() { $("img-viewer").hidden = true; $("img-big").removeAttribute("src"); }
+$("img-viewer").addEventListener("click", closeViewer);
+document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && !$("img-viewer").hidden) closeViewer(); });
+
 // ---------- Boutons généraux ----------
 document.addEventListener("click", (ev) => {
+  const big = ev.target.closest(".avrow .ava.huge");
+  if (big) {
+    const box = big.closest("[data-pid]"), id = box && box.dataset.pid;
+    if (id) safe(async () => {
+      let src = photos[id];
+      if (!okImg(src)) { src = (await P.getPhotos([id]))[id]; if (okImg(src)) photos[id] = src; }
+      if (!openViewer(src)) say("Pas encore de photo de profil.");
+    });
+    return;
+  }
+  const cov = ev.target.closest(".coverwrap .cover");
+  if (cov && !ev.target.closest("button, label")) {
+    const m = /url\("?(data:image\/jpeg;base64,[A-Za-z0-9+\/=]+)"?\)/.exec(cov.style.backgroundImage || "");
+    if (m) { openViewer(m[1]); return; }
+  }
   const mb = ev.target.closest("[data-member]");
   if (mb && me) { ev.preventDefault(); safe(() => showMember(mb.dataset.member)); return; }
   const g = ev.target.closest("[data-go]");
