@@ -614,6 +614,31 @@ document.addEventListener("click", (ev) => {
 
 function setBadge(id, n) { const el = $(id); el.hidden = !n; el.textContent = n > 9 ? "9+" : n; }
 initEmplois({ me: () => me, profile: () => profile, safe, say, esc, when });
+// ---------- Installer GEBA sur l'écran d'accueil ----------
+let installEvt = null;
+const isStandalone = () => window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+function showInstall() {
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  document.querySelectorAll(".install-card").forEach((card) => {
+    if (isStandalone()) { card.hidden = true; return; }
+    card.hidden = false;
+    const btn = card.querySelector(".install-btn"), txt = card.querySelector(".install-text");
+    if (installEvt) { btn.hidden = false; txt.textContent = "GEBA s'ouvre alors comme une application, depuis votre écran d'accueil."; }
+    else if (ios) { btn.hidden = true; txt.textContent = "Sur iPhone : ouvrez cette page dans Safari, touchez le bouton Partager (le carré avec la flèche), puis « Sur l'écran d'accueil »."; }
+    else { btn.hidden = true; txt.textContent = "Ouvrez le menu de votre navigateur (⋮), puis touchez « Installer l'application » ou « Ajouter à l'écran d'accueil »."; }
+  });
+}
+window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installEvt = e; showInstall(); });
+window.addEventListener("appinstalled", () => { installEvt = null; showInstall(); say("GEBA est installé sur votre téléphone."); });
+document.querySelectorAll(".install-btn").forEach((b) => b.addEventListener("click", async () => {
+  if (!installEvt) return;
+  installEvt.prompt();
+  try { await installEvt.userChoice; } catch (e) {}
+  installEvt = null; showInstall();
+}));
+showInstall();
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js", { scope: "./" }).catch(() => {});
+
 initVendre({ me: () => me, profile: () => profile, basic: () => basic, safe, say, esc, when, shrink: (f) => P.shrinkImage(f, 900, 120000) });
 initStatuts({ me: () => me, profile: () => profile, basic: () => basic, safe, say, esc, when, ava, shrink: (f) => P.shrinkImage(f, 900, 120000) });
 initGroupes({ me: () => me, profile: () => profile, safe, say, esc, when });

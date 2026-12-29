@@ -5,6 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#0f766e">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" href="../icon-192.png">
+  <link rel="apple-touch-icon" href="../icon-192.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="GEBA">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <title>GEBA</title>
   <link rel="stylesheet" href="nouveau.css">
 </head>
@@ -14,6 +21,11 @@
     <img src="../logo.svg" alt="GEBA" width="220" height="90">
     <p class="muted">Bienvenue ! Créez votre compte avec une adresse e-mail réelle : un lien de confirmation vous sera envoyé.</p>
     <p class="muted creator">Créé par MISSIKPODE Gérald Barbara</p>
+    <div class="card install-card" hidden>
+      <b>📲 Installer GEBA</b>
+      <p class="muted install-text"></p>
+      <button type="button" class="btn install-btn" hidden>Installer GEBA</button>
+    </div>
     <div class="tabs">
       <button type="button" id="tab-login" class="on">Connexion</button>
       <button type="button" id="tab-signup">Inscription</button>
@@ -198,6 +210,11 @@
           <p><a href="../conditions.html">Conditions d'utilisation</a></p>
         </details>
         <details id="admin-card" class="card" hidden><summary>🛡️ Administration</summary><div id="admin-body"></div></details>
+        <div class="card install-card" hidden>
+          <b>📲 Installer GEBA sur votre téléphone</b>
+          <p class="muted install-text">GEBA s'ouvre alors comme une application, depuis votre écran d'accueil.</p>
+          <button type="button" class="btn install-btn" hidden>Installer GEBA</button>
+        </div>
         <button type="button" class="btn light" data-act="logout">🚪 Déconnexion</button>
         <p class="muted creator">GEBA · Créé par MISSIKPODE Gérald Barbara</p>
       </section>
