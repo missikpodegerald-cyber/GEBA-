@@ -429,8 +429,20 @@ async function renderProfilePage(box, id, isMe, mode) {
     (home ? "" : '<div class="pftabs"><button type="button" class="on" data-act="pf-tab" data-tab="all">Tous</button><button type="button" data-act="pf-tab" data-tab="photos">Photos</button></div>') +
     '<div class="pfblock"><h2>Informations personnelles</h2>' + info + "</div>" + friendsHtml +
     (home ? "" : '<div id="' + pre + '-body" class="pfbody"></div>');
-  paintCover($(pre + "-cover"), id).catch(() => {});
+  paintCover($(pre + "-cover"), id).then(() => upgradeProfileHD(box, id, pre)).catch(() => {});
   if (!home) await renderProfileBody(box, id, "all");
+}
+
+// Remplace la petite photo et la couverture par la version pleine qualité (hors mode basique)
+async function upgradeProfileHD(box, id, pre) {
+  if (basic) return;
+  const load = (url) => new Promise((res) => { const i = new Image(); i.onload = () => res(true); i.onerror = () => res(false); i.src = url; });
+  const [ph, cv] = await Promise.all([P.hdUrl(id, "photo"), P.hdUrl(id, "cover")]);
+  if (box.dataset.pid !== id) return;
+  const a = box.querySelector(".avrow .ava.huge");
+  if (okSigned(ph) && a && await load(ph)) { a.style.backgroundImage = "url(" + ph + ")"; a.textContent = ""; }
+  const c = $(pre + "-cover");
+  if (okSigned(cv) && c && !c.querySelector("button") && await load(cv)) c.style.backgroundImage = "url(" + cv + ")";
 }
 
 async function renderProfileBody(box, id, tab) {
@@ -493,13 +505,25 @@ $("profile-form").onsubmit = (e) => {
 };
 $("p-photo").onchange = async (e) => {
   const f = e.target.files[0]; if (!f) return;
-  await safe(async () => { const d = await P.shrinkImage(f); await P.savePhoto(me.id, d); photos[me.id] = d; showProfile(); say("Photo enregistrée."); });
+  await safe(async () => {
+    const d = await P.shrinkImage(f);
+    let hdAt = null;
+    try { await P.uploadHD(me.id, "photo", await P.resizeJpegBlob(f)); hdAt = new Date().toISOString(); } catch (e) { hdAt = null; }
+    await P.savePhoto(me.id, d, hdAt); photos[me.id] = d; showProfile();
+    say(hdAt ? "Photo enregistrée en pleine qualité." : "Photo enregistrée (version réduite : la pleine qualité n'a pas pu être envoyée).");
+  });
   e.target.value = "";
 };
 
 $("p-cover-file").onchange = async (e) => {
   const f = e.target.files[0]; if (!f) return;
-  await safe(async () => { const d = await P.shrinkImage(f, 640, 90000); await P.saveCover(me.id, d); showProfile(); say("Couverture enregistrée."); });
+  await safe(async () => {
+    const d = await P.shrinkImage(f, 640, 90000);
+    let hdAt = null;
+    try { await P.uploadHD(me.id, "cover", await P.resizeJpegBlob(f)); hdAt = new Date().toISOString(); } catch (e) { hdAt = null; }
+    await P.saveCover(me.id, d, hdAt); showProfile();
+    say(hdAt ? "Couverture enregistrée en pleine qualité." : "Couverture enregistrée (version réduite : la pleine qualité n'a pas pu être envoyée).");
+  });
   e.target.value = "";
 };
 
@@ -525,9 +549,18 @@ $("tr-show").onclick = () => {
 };
 
 // ---------- Photo en grand ----------
+const okSigned = (s) => typeof s === "string" && /^https:\/\/[a-z0-9]+\.supabase\.co\/storage\/v1\/object\/sign\/photos\//.test(s);
 function openViewer(src) {
-  if (!okImg(src)) return false;
+  if (!okImg(src) && !okSigned(src)) return false;
   $("img-big").src = src; $("img-viewer").hidden = false; return true;
+}
+// Affiche d'abord la petite version, puis remplace par la pleine qualité dès qu'elle est chargée
+async function upgradeViewer(id, kind, openIfClosed) {
+  const url = await P.hdUrl(id, kind);
+  if (!okSigned(url)) return false;
+  await new Promise((res, rej) => { const i = new Image(); i.onload = res; i.onerror = rej; i.src = url; });
+  if ($("img-viewer").hidden && !openIfClosed) return true;
+  $("img-big").src = url; $("img-viewer").hidden = false; return true;
 }
 function closeViewer() { $("img-viewer").hidden = true; $("img-big").removeAttribute("src"); }
 $("img-viewer").addEventListener("click", closeViewer);
@@ -541,14 +574,18 @@ document.addEventListener("click", (ev) => {
     if (id) safe(async () => {
       let src = photos[id];
       if (!okImg(src)) { src = (await P.getPhotos([id]))[id]; if (okImg(src)) photos[id] = src; }
-      if (!openViewer(src)) say("Pas encore de photo de profil.");
+      const shown = openViewer(src);
+      const hd = await upgradeViewer(id, "photo").catch(() => false);
+      if (!shown && !hd) say("Pas encore de photo de profil.");
     });
     return;
   }
   const cov = ev.target.closest(".coverwrap .cover");
   if (cov && !ev.target.closest("button, label")) {
     const m = /url\("?(data:image\/jpeg;base64,[A-Za-z0-9+\/=]+)"?\)/.exec(cov.style.backgroundImage || "");
-    if (m) { openViewer(m[1]); return; }
+    const cb = cov.closest("[data-pid]"), cid = cb && cb.dataset.pid;
+    const shown = m ? openViewer(m[1]) : false;
+    if (cid && (shown || cov.style.backgroundImage)) { safe(() => upgradeViewer(cid, "cover", !shown)); return; }
   }
   const mb = ev.target.closest("[data-member]");
   if (mb && me) { ev.preventDefault(); safe(() => showMember(mb.dataset.member)); return; }

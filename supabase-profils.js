@@ -64,8 +64,44 @@ export function shrinkImage(file, maxSide = 200, limit = 30000) {
   });
 }
 
-export async function savePhoto(me, dataUrl) {
-  const r = await sb.from("avatars").upsert({ user_id: me, photo: dataUrl }, { onConflict: "user_id" });
+// Pleine qualité : copie en JPEG (jusqu'à 1600 px) dans l'espace de stockage privé « photos ».
+// La petite version (dans la table avatars) sert aux listes ; la grande sert au profil et à l'agrandissement.
+export function resizeJpegBlob(file, maxSide = 1600, quality = 0.88) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const k = Math.min(1, maxSide / Math.max(img.width, img.height));
+      const c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(img.width * k));
+      c.height = Math.max(1, Math.round(img.height * k));
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      c.toBlob((b) => (b ? resolve(b) : reject(new Error("Photo illisible."))), "image/jpeg", quality);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("Photo illisible.")); };
+    img.src = url;
+  });
+}
+const hdPath = (id, kind) => "avatars/" + id + "/" + (kind === "cover" ? "cover.jpg" : "photo.jpg");
+export async function uploadHD(me, kind, blob) {
+  const r = await sb.storage.from("photos").upload(hdPath(me, kind), blob, { upsert: true, contentType: "image/jpeg", cacheControl: "60" });
+  fail(r.error);
+}
+// Adresse temporaire (1 h) de la version pleine qualité, ou "" s'il n'y en a pas
+export async function hdUrl(id, kind) {
+  try {
+    const col = kind === "cover" ? "hd_cover_at" : "hd_photo_at";
+    const r = await sb.from("avatars").select(col).eq("user_id", id).maybeSingle();
+    if (r.error || !r.data || !r.data[col]) return "";
+    const u = await sb.storage.from("photos").createSignedUrl(hdPath(id, kind), 3600);
+    if (u.error || !u.data || !u.data.signedUrl) return "";
+    return u.data.signedUrl + (u.data.signedUrl.includes("?") ? "&" : "?") + "v=" + Date.parse(r.data[col]);
+  } catch (e) { return ""; }
+}
+
+export async function savePhoto(me, dataUrl, hdAt) {
+  const r = await sb.from("avatars").upsert({ user_id: me, photo: dataUrl, hd_photo_at: hdAt || null }, { onConflict: "user_id" });
   fail(r.error);
 }
 
@@ -172,8 +208,8 @@ export async function suggestMembers(me, excludeIds = [], limit = 30) {
 }
 
 // Photo de couverture : lisible par tous les membres connectés (comme la photo de profil)
-export async function saveCover(me, dataUrl) {
-  const r = await sb.from("avatars").upsert({ user_id: me, cover: dataUrl }, { onConflict: "user_id" });
+export async function saveCover(me, dataUrl, hdAt) {
+  const r = await sb.from("avatars").upsert({ user_id: me, cover: dataUrl, hd_cover_at: hdAt || null }, { onConflict: "user_id" });
   fail(r.error);
 }
 export async function getCover(id) {
