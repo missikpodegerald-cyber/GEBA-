@@ -2,7 +2,7 @@
 // GEBA (nouvelle version) - Onglet Vendre et administration
 // ctx = { me(), profile(), basic(), safe(fn), say(text), esc(text), when(iso), shrink(file) }
 // =====================================================
-import * as M from "../supabase-market.js";
+import * as M from "./supabase-market.js";
 
 const $ = (id) => document.getElementById(id);
 let ctx = null, listings = [], pendingPhoto = "", verified = false, filter = "";

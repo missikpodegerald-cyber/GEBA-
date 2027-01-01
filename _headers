@@ -4,8 +4,8 @@
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(self), microphone=(self), geolocation=(), payment=()
 
-/nouveau/sw.js
+/sw.js
   Cache-Control: no-cache
 
-/nouveau/manifest.json
+/manifest.json
   Cache-Control: no-cache

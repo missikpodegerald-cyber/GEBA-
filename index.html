@@ -1,165 +1,275 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-  <meta name="google-site-verification" content="FkSZ_xfbdmWJUd-4I7M7v2aLrQqGhffdO-p4LzwB0gU" />
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="google-site-verification" content="FkSZ_xfbdmWJUd-4I7M7v2aLrQqGhffdO-p4LzwB0gU" />
   <meta name="theme-color" content="#0f766e">
-    <link rel="manifest" href="/manifest.json">
-  <title>GEBA - Réseau social et messagerie pour trouver un emploi</title>
-<meta name="description" content="GEBA est un réseau social et une messagerie gratuits, créés pour aider les chercheurs d'emploi à trouver des offres et à communiquer : amis, messages, publications, statuts et emplois.">
+  <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/png" href="/icon-192.png">
-<link rel="apple-touch-icon" href="/icon-192.png">
-<meta property="og:type" content="website">
-<meta property="og:site_name" content="GEBA">
-<meta property="og:title" content="GEBA : réseau social et messagerie pour trouver un emploi">
-<meta property="og:description" content="Réseau social et messagerie gratuits pour aider les chercheurs d'emploi à trouver des offres et à communiquer.">
-<meta property="og:url" content="https://geba-app.pages.dev/">
-<meta property="og:image" content="https://geba-app.pages.dev/og.jpg">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta name="twitter:card" content="summary_large_image">
-  <link rel="stylesheet" href="style.css">
+  <link rel="apple-touch-icon" href="/icon-192.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="GEBA">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <title>GEBA - Réseau social et messagerie pour trouver un emploi</title>
+  <meta name="description" content="GEBA est un réseau social et une messagerie gratuits, créés pour aider les chercheurs d'emploi à trouver des offres et à communiquer : amis, messages, publications, statuts et emplois.">
+  <link rel="canonical" href="https://geba-app.pages.dev/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="GEBA">
+  <meta property="og:title" content="GEBA : réseau social et messagerie pour trouver un emploi">
+  <meta property="og:description" content="Réseau social et messagerie gratuits pour aider les chercheurs d'emploi à trouver des offres et à communiquer.">
+  <meta property="og:url" content="https://geba-app.pages.dev/">
+  <meta property="og:image" content="https://geba-app.pages.dev/og.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="nouveau.css">
 </head>
 <body>
-
-  <!-- ÉCRAN DE CONNEXION / INSCRIPTION -->
+  <!-- ========== Connexion ========== -->
   <main id="auth" class="auth" hidden>
-    <div class="auth-card">
-      <img src="logo.svg" alt="GEBA" width="220">
-      <p class="muted">Connectez-vous au monde.</p>
-      <p class="muted">GEBA aide les chercheurs d'emploi à trouver des offres et à communiquer.</p>
-            <p class="muted">Créé par MISSIKPODE Barbara Gérald</p>
-      <p class="muted"><a href="conditions.html">Conditions d'utilisation et confidentialité</a></p>
-            <p class="demo">Créez un compte gratuit pour retrouver vos amis, publier et trouver un emploi. Choisissez un mot de passe que vous n'utilisez nulle part ailleurs.</p>
-
-      <div class="tabs">
-        <button type="button" id="tab-login" class="active">Connexion</button>
-        <button type="button" id="tab-signup">Inscription</button>
-      </div>
-
-      <form id="auth-form">
-        <input id="auth-name" type="text" placeholder="Nom complet" autocomplete="name" maxlength="50" hidden>
-        <input id="auth-email" type="email" placeholder="Adresse e-mail" autocomplete="email" required>
-        <input id="auth-password" type="password" placeholder="Mot de passe (6 caractères min.)" minlength="6" required>
-        <p id="auth-error" class="error" role="alert"></p>
-        <button id="auth-submit" class="btn" type="submit">Se connecter</button>
-      </form>
+    <img src="/logo.svg" alt="GEBA" width="220" height="90">
+    <p class="muted">GEBA aide les chercheurs d'emploi à trouver des offres et à communiquer.</p>
+    <p class="muted">Bienvenue ! Créez votre compte avec une adresse e-mail réelle : un lien de confirmation vous sera envoyé.</p>
+    <p class="muted creator">Créé par MISSIKPODE Gérald Barbara</p>
+    <div class="card install-card" hidden>
+      <b>📲 Installer GEBA</b>
+      <p class="muted install-text"></p>
+      <button type="button" class="btn install-btn" hidden>Installer GEBA</button>
     </div>
+    <div class="tabs">
+      <button type="button" id="tab-login" class="on">Connexion</button>
+      <button type="button" id="tab-signup">Inscription</button>
+    </div>
+    <form id="auth-form">
+      <input id="a-name" type="text" placeholder="Nom complet" autocomplete="name" maxlength="50" hidden>
+      <input id="a-birth" type="text" inputmode="numeric" placeholder="Date de naissance (JJ/MM/AAAA)" autocomplete="bday" maxlength="10" hidden>
+      <select id="a-gender" aria-label="Genre" hidden>
+        <option value="">Genre : je préfère ne pas dire</option><option value="femme">Femme</option><option value="homme">Homme</option><option value="autre">Autre</option>
+      </select>
+      <input id="a-email" type="email" placeholder="Adresse e-mail" autocomplete="email" required>
+      <input id="a-pass" type="password" placeholder="Mot de passe (6 caractères min.)" minlength="6" autocomplete="current-password" required>
+      <p id="a-error" class="error" role="alert"></p>
+      <p id="a-info" class="muted" role="status"></p>
+      <button id="a-submit" class="btn" type="submit">Se connecter</button>
+      <button id="a-forgot" class="btn light" type="button">Mot de passe oublié ?</button>
+    </form>
+    <form id="recovery-form" hidden>
+      <h2>Nouveau mot de passe</h2>
+      <input id="r-pass" type="password" placeholder="Nouveau mot de passe" minlength="6" autocomplete="new-password" required>
+      <p id="r-error" class="error" role="alert"></p>
+      <button class="btn" type="submit">Enregistrer</button>
+    </form>
   </main>
 
-  <!-- APPLICATION -->
-  <div id="app" hidden>
-    <header class="topbar">
-    <img src="logo.svg" alt="GEBA" width="98" height="40">
+  <!-- ========== Application ========== -->
+  <div id="shell" hidden>
+    <div id="basic-bar" class="basic-bar" hidden>
+      <b>Mode basique</b>
+      <button type="button" class="chip" data-act="toggle-basic">Changer de mode</button>
+    </div>
+    <header class="top">
+      <button type="button" class="brand" data-go="home" aria-label="Accueil GEBA"><img src="/logo.svg" alt="GEBA" width="98" height="40"></button>
+      <div class="round-btns">
+        <button type="button" class="round" data-act="new-post" aria-label="Publier">＋</button>
+        <button type="button" class="round" data-go="friends" data-focus="search-q" aria-label="Rechercher">🔍</button>
+        <button type="button" class="round" data-go="menu" aria-label="Menu">☰</button>
+      </div>
     </header>
-
-    <nav class="nav">
-      <button data-view="home"><span>🏠</span>Accueil</button>
-      <button data-view="search"><span>🔍</span>Recherche</button>
-      <button data-view="messages"><span>💬</span>Messages</button>
-      <button data-view="notifications"><span>🔔</span>Alertes<em id="badge" hidden></em></button>
-            <button data-view="profile"><span>⚙️</span>Paramètres</button>
+    <nav class="tabs-bar" aria-label="Navigation">
+      <button type="button" data-go="home" class="on" aria-label="Accueil">🏠</button>
+      <button type="button" data-go="friends" aria-label="Amis">👥<em id="b-friends" hidden></em></button>
+      <button type="button" data-go="messages" aria-label="Messages">💬<em id="b-messages" hidden></em></button>
+      <button type="button" data-go="jobs" aria-label="Emplois">💼</button>
+      <button type="button" data-go="alerts" aria-label="Alertes">🔔<em id="b-alerts" hidden></em></button>
+      <button type="button" data-go="market" aria-label="Vendre">🛍️</button>
     </nav>
+    <p id="status" class="status" role="status"></p>
+    <p id="error" class="error pad" role="alert"></p>
 
-    <main class="content">
-
-      <!-- Accueil -->
-      <section id="view-home" class="view">
-        <form id="post-form" class="card">
-          <textarea id="post-text" rows="3" maxlength="1000" placeholder="Quoi de neuf ?"></textarea>
-          <img id="post-preview" class="post-img" alt="Aperçu de la photo" hidden>
-          <div class="row between">
-            <label class="btn light">📷 Photo
-              <input id="post-photo" type="file" accept="image/*" hidden>
-            </label>
-            <button class="btn" type="submit">Publier</button>
+    <main>
+      <section id="v-home" class="view">
+        <form id="composer" class="card composer">
+          <div class="crow">
+            <div id="c-ava" class="ava"></div>
+            <textarea id="c-text" rows="1" maxlength="500" placeholder="À quoi pensez-vous ?" aria-label="Écrire une publication"></textarea>
+            <label class="photobtn"><span>🖼️</span><small>Photo</small><input id="c-photo" type="file" accept="image/*" hidden></label>
+          </div>
+          <b id="c-name" hidden></b>
+          <div id="c-preview" class="preview" hidden></div>
+          <div class="bar more">
+            <select id="c-aud" aria-label="Qui peut voir"><option value="public">🌍 Public</option><option value="friends">👥 Amis</option></select>
+            <button class="btn small" type="submit">Publier</button>
           </div>
         </form>
+        <div class="card" id="st-card" hidden><div id="st-strip" class="strip"></div></div>
         <div id="feed"></div>
+        <button id="more" type="button" class="btn light" hidden>Voir plus</button>
       </section>
 
-      <!-- Recherche -->
-      <section id="view-search" class="view" hidden>
-        <h2>Rechercher</h2>
-        <input id="search-input" type="search" placeholder="Nom ou pays…">
-        <div id="search-results"></div>
+      <section id="v-friends" class="view" hidden>
+        <div class="subhead"><h1>Ami(e)s</h1><button type="button" id="fr-search-btn" class="round" aria-label="Chercher un membre">🔍</button></div>
+        <form id="search-form" class="card row-form" hidden>
+          <input id="search-q" type="text" placeholder="Chercher un membre (2 lettres min.)" maxlength="50">
+          <button class="btn small" type="submit">Chercher</button>
+        </form>
+        <div id="results"></div>
+        <div class="chips" id="fr-tabs">
+          <button type="button" class="chip on" data-frtab="sugg">Suggestions</button>
+          <button type="button" class="chip" data-frtab="online"><span class="gdot"></span><span id="fr-online-n">0</span> en ligne</button>
+          <button type="button" class="chip" data-frtab="invites">Invitations <span id="fr-inv-n"></span></button>
+          <button type="button" class="chip" data-frtab="friends">Vos ami(e)s</button>
+        </div>
+        <div class="card" data-frpane="sugg"><h2>Vous connaissez peut-être…</h2><div id="sugg"></div></div>
+        <div class="card" data-frpane="online" hidden><h2>Amis en ligne</h2><div id="friends-online"></div></div>
+        <div class="card" data-frpane="invites" hidden><h2>Demandes reçues</h2><div id="incoming"></div></div>
+        <div class="card" data-frpane="invites" hidden><h2>Demandes envoyées</h2><div id="outgoing"></div></div>
+        <div class="card" data-frpane="friends" hidden><h2>Mes amis</h2><div id="friends"></div></div>
       </section>
 
-      <!-- Messages -->
-      <section id="view-messages" class="view" hidden>
-        <h2>Messages</h2>
-        <div id="contacts"></div>
-        <div id="chat" class="card" hidden>
-          <div class="row">
-            <button type="button" id="chat-back" class="btn light">←</button>
-            <strong id="chat-name"></strong>
+      <section id="v-messages" class="view" hidden>
+        <div id="msg-list-pane">
+          <div class="subhead"><h1>Messages</h1><button type="button" id="msg-search-btn" class="round" aria-label="Chercher une discussion">🔍</button></div>
+          <input id="msg-search" type="text" placeholder="Chercher une discussion" maxlength="50" hidden>
+          <div class="card"><div id="online-strip" class="strip"></div></div>
+          <div class="card" id="chat-new-card" hidden><h2>Écrire à un ami</h2><div id="chat-friends"></div></div>
+          <div class="card"><div id="chat-list"></div></div>
+          <button type="button" id="msg-new" class="fab" aria-label="Nouveau message">＋</button>
+        </div>
+        <div id="msg-chat-pane" hidden>
+          <div class="chat-head">
+            <button type="button" class="round" data-act="chat-back" aria-label="Retour">←</button>
+            <span id="chat-ava"></span>
+            <div class="grow"><b id="chat-title"></b><small id="chat-status" class="muted"></small></div>
           </div>
-          <div id="chat-messages" class="chat-messages"></div>
-          <form id="chat-form" class="row">
-            <input id="chat-input" type="text" placeholder="Votre message…" maxlength="500" autocomplete="off">
-            <button class="btn" type="submit">Envoyer</button>
+          <div id="chat-box" class="chat-box"></div>
+          <div id="emoji-bar" class="emoji-bar" hidden></div>
+          <form id="chat-form" class="chat-form">
+            <button type="button" id="emoji-btn" class="round" aria-label="Émojis">😊</button>
+            <input id="chat-input" type="text" maxlength="500" placeholder="Message" autocomplete="off">
+            <button type="submit" id="chat-send" class="round send" aria-label="Envoyer">👍</button>
           </form>
         </div>
       </section>
-
-      <!-- Notifications -->
-      <section id="view-notifications" class="view" hidden>
-        <h2>Notifications</h2>
-        <div id="notifications"></div>
+      <section id="v-jobs" class="view" hidden>
+        <div class="subtabs" id="j-tabs">
+          <button type="button" class="chip on" data-jt="offers">Offres</button>
+          <button type="button" class="chip" data-jt="seekers">Demandes d'emploi</button>
+          <button type="button" class="chip" data-jt="mine">Mes candidatures</button>
+          <button type="button" class="chip" data-jt="own">Mes offres</button>
+        </div>
+        <p class="muted small">Les offres et les demandes d'emploi sont visibles par tous les membres. Les candidatures restent privées : seuls le candidat et le recruteur les voient.</p>
+        <div id="j-offers" class="jpane"></div>
+        <div id="j-seekers" class="jpane" hidden></div>
+        <div id="j-mine" class="jpane" hidden></div>
+        <div id="j-own" class="jpane" hidden></div>
+      </section>
+      <section id="v-alerts" class="view" hidden>
+        <div class="card"><div class="row-form"><h2 style="flex:1;margin:0">Alertes</h2><button type="button" class="chip" data-act="clear-alerts">Tout effacer</button></div>
+          <p class="muted small">Vos alertes restent ici jusqu'à ce que vous les effaciez.</p><div id="alert-list"></div></div>
+      </section>
+      <section id="v-market" class="view" hidden>
+        <div id="mk-top"></div>
+        <div id="mk-list"></div>
+        <button id="mk-more" type="button" class="btn light" data-act="more" hidden>Voir plus</button>
       </section>
 
-      <!-- Profil -->
-      <section id="view-profile" class="view" hidden>
-        <div class="card center">
-          <div id="profile-avatar"></div>
-          <h2 id="profile-title"></h2>
-          <p id="profile-email" class="muted"></p>
-          <label class="btn light">Changer la photo
-            <input id="profile-photo" type="file" accept="image/*" hidden>
-          </label>
+      <section id="v-translate" class="view" hidden>
+        <div class="subhead"><h1>Traducteur</h1></div>
+        <div class="card">
+          <p>Parlez dans le micro : votre voix est traduite en direct. Pour qu'une autre personne écoute la traduction, créez une salle et partagez-lui le code.</p>
+          <a class="btn" href="https://astounding-cupcake-3a311e.netlify.app/" target="_blank" rel="noopener">Ouvrir le traducteur</a>
+          <button type="button" id="tr-show" class="btn light" style="margin-top:8px">Afficher ici, dans GEBA</button>
+          <p class="muted">Le traducteur utilise le micro et des données mobiles. Si le micro ne marche pas ici, utilisez « Ouvrir le traducteur ».</p>
         </div>
+        <div id="tr-box" class="card" hidden></div>
+      </section>
 
-        <form id="profile-form" class="card">
-                    <label for="profile-first">Prénom</label>
-          <input id="profile-first" type="text" maxlength="50">
-          <label for="profile-name">Nom</label>
-          <input id="profile-name" type="text" maxlength="50" required>
+      <section id="v-groups" class="view" hidden>
+        <div id="g-list-pane">
+          <div class="card"><h2>Créer un groupe</h2>
+            <form data-form="group"><input name="name" maxlength="60" placeholder="Nom du groupe" required><input name="about" maxlength="150" placeholder="Courte description" required><button class="btn" type="submit">Créer</button></form></div>
+          <div id="g-list"></div>
+        </div>
+        <div id="g-detail" hidden>
+          <div class="card" id="g-head"></div>
+          <form class="card" id="g-compose" data-form="gpost" hidden><textarea name="text" maxlength="500" rows="3" placeholder="Écrivez dans le groupe…" required></textarea><button class="btn" type="submit">Publier</button></form>
+          <div id="g-posts"></div>
+          <div class="card" id="g-members"></div>
+        </div>
+      </section>
 
-          <label for="profile-country">Pays</label>
-          <input id="profile-country" type="text" maxlength="50">
-          <label for="profile-bio">Biographie</label>
-          <textarea id="profile-bio" rows="3" maxlength="200"></textarea>
-                    <p class="muted">Le pays et la biographie sont visibles par tous les membres connectés (la biographie peut être gardée privée dans Paramètres). N'y écrivez rien de privé.</p>
+      <section id="v-menu" class="view" hidden>
+        <h1 class="page-title">Menu</h1>
+        <button type="button" id="m-me" class="card me-card" data-go="profile"><div id="m-ava" class="ava big"></div><div><b id="m-name"></b><br><span class="muted">Voir votre profil</span></div></button>
+        <div class="grid">
+          <button type="button" class="tile" data-go="messages"><span>💬</span>Messages</button>
+          <button type="button" class="tile" data-go="friends"><span>👥</span>Ami(e)s</button>
+          <button type="button" class="tile" data-go="jobs"><span>💼</span>Emplois</button>
+          <button type="button" class="tile" data-go="market"><span>🛍️</span>Vendre</button>
+          <button type="button" class="tile" data-go="groups"><span>👪</span>Groupes</button>
+          <button type="button" class="tile" data-go="alerts"><span>🔔</span>Alertes</button>
+          <button type="button" class="tile" data-go="translate"><span>🌐</span>Traducteur</button>
+          <button type="button" class="tile" data-act="toggle-basic"><span>🪶</span><i id="m-basic">Mode basique : non</i></button>
+        </div>
+        <details class="card"><summary>⚙️ Paramètres et confidentialité</summary>
+          <label class="chk"><input id="s-hidden" type="checkbox"> Cacher mon profil dans la recherche</label>
+          <label class="chk"><input id="s-biopriv" type="checkbox"> Ma biographie est visible seulement par mes amis</label>
+          <button type="button" class="btn small" data-act="save-settings">Enregistrer</button>
+        </details>
+        <details class="card"><summary>❓ Aide et assistance</summary>
+          <p><a href="/conditions.html">Conditions d'utilisation</a></p>
+        </details>
+        <details id="admin-card" class="card" hidden><summary>🛡️ Administration</summary><div id="admin-body"></div></details>
+        <div class="card install-card" hidden>
+          <b>📲 Installer GEBA sur votre téléphone</b>
+          <p class="muted install-text">GEBA s'ouvre alors comme une application, depuis votre écran d'accueil.</p>
+          <button type="button" class="btn install-btn" hidden>Installer GEBA</button>
+        </div>
+        <button type="button" class="btn light" data-act="logout">🚪 Déconnexion</button>
+        <p class="muted creator">GEBA · Créé par MISSIKPODE Gérald Barbara</p>
+      </section>
+
+      <section id="v-profile" class="view" hidden>
+        <input id="p-photo" type="file" accept="image/*" hidden>
+        <input id="p-cover-file" type="file" accept="image/*" hidden>
+        <div id="pf" class="card profile-top"></div>
+        <form id="profile-form" class="card" hidden>
+          <h2>Modifier mon profil</h2>
+          <input id="p-first" type="text" placeholder="Prénom" maxlength="50">
+          <input id="p-last" type="text" placeholder="Nom" maxlength="50">
+          <input id="p-country" type="text" placeholder="Pays" maxlength="50">
+          <textarea id="p-bio" rows="3" maxlength="200" placeholder="Biographie (200 caractères maximum)"></textarea>
           <button class="btn" type="submit">Enregistrer</button>
         </form>
+      </section>
 
-        <button type="button" id="logout" class="btn danger">Se déconnecter</button>
-        <h3>Mes publications</h3>
-        <div id="my-posts"></div>
+      <section id="v-member" class="view" hidden>
+        <button type="button" class="chip" data-act="back">← Retour</button>
+        <div id="member" class="card center profile-top"></div>
       </section>
     </main>
   </div>
 
-  <div id="toast" class="toast" role="status" hidden></div>
-
-  <script src="app.js"></script>
-  <script src="jobs.js"></script>
-  <script src="friends.js"></script>
-  <script src="groups.js"></script>
-<script src="clean.js"></script>
-  <script src="phone.js"></script>
-<script type="module" src="firebase.js"></script>
-  <script type="module" src="members.js"></script>
-  <script type="module" src="private.js"></script>
-  <script type="module" src="messaging.js"></script>
-    <script type="module" src="posts.js"></script>
-    <script type="module" src="jobsnet.js"></script>
-    <script type="module" src="settings.js"></script>
-    <script type="module" src="status.js"></script>
-      <script type="module" src="alertes.js"></script>
-      <script type="module" src="groupes.js"></script>
-      <script type="module" src="verify.js"></script>
-  <script src="eye.js"></script>
+    <div id="st-composer" class="overlay" hidden>
+    <form id="st-form" class="st-box">
+      <div id="st-paper" class="st-paper"><textarea id="st-text" maxlength="150" rows="4" placeholder="Votre statut (150 caractères)"></textarea></div>
+      <div id="st-colors" class="swatches"></div>
+      <div class="bar"><label class="chip">📷 Photo<input id="st-photo" type="file" accept="image/*" hidden></label>
+        <button type="button" id="st-cancel" class="chip">Annuler</button><button type="submit" class="btn small">Publier</button></div>
+    </form>
+  </div>
+  <div id="st-viewer" class="overlay dark" hidden>
+    <div id="st-bars" class="st-bars"></div>
+    <div class="st-top"><div id="st-who"></div><span><button type="button" id="st-del" class="chip" data-vact="del" hidden>Supprimer</button> <button type="button" class="chip" data-vact="close" aria-label="Fermer">✕</button></span></div>
+    <div id="st-stage" class="st-stage"><div id="st-text-show" class="st-text"></div>
+      <button type="button" class="st-hit l" data-vact="prev" aria-label="Précédent"></button><button type="button" class="st-hit r" data-vact="next" aria-label="Suivant"></button></div>
+  </div>
+  <div id="img-viewer" class="overlay dark imgview" hidden role="dialog" aria-label="Photo en grand">
+    <button type="button" class="chip" id="img-close">✕ Fermer</button>
+    <img id="img-big" alt="Photo en grand">
+  </div>
+<script type="module" src="app.js"></script>
 </body>
 </html>

@@ -2,7 +2,7 @@
 // GEBA (nouvelle version) - Onglet Emplois
 // ctx = { me(), profile(), safe(fn), say(text), esc(text), when(iso) }
 // =====================================================
-import * as J from "../supabase-jobs.js";
+import * as J from "./supabase-jobs.js";
 
 const $ = (id) => document.getElementById(id);
 let ctx = null, pane = "offers", jobs = [];

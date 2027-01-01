@@ -2,7 +2,7 @@
 // GEBA (nouvelle version) - Statuts de 24 h
 // ctx = { me(), profile(), basic(), safe, say, esc, when, ava, shrink }
 // =====================================================
-import * as S from "../supabase-stories.js";
+import * as S from "./supabase-stories.js";
 
 const $ = (id) => document.getElementById(id);
 let ctx = null, groups = [], cur = null, idx = 0, timer = null, photoData = null, bg = S.COLORS[0];

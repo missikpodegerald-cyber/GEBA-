@@ -2,9 +2,9 @@
 // GEBA (nouvelle version) - Messages et Alertes
 // ctx = { me(), profile(), safe(fn), say(text), esc(text), when(iso), photos(), ava(id,name,online) , setBadge(id,n) }
 // =====================================================
-import * as P from "../supabase-profils.js";
-import * as C from "../supabase-chat.js";
-import { REACTIONS, reactionsOf } from "../supabase-posts.js";
+import * as P from "./supabase-profils.js";
+import * as C from "./supabase-chat.js";
+import { REACTIONS, reactionsOf } from "./supabase-posts.js";
 
 const $ = (id) => document.getElementById(id);
 let ctx = null, current = null, other = null, otherName = "", pollTimer = null, relations = null;

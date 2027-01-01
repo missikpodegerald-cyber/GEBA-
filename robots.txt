@@ -1,6 +1,5 @@
 User-agent: *
 Allow: /
-Disallow: /apercu/
-Disallow: /nouveau/
+Disallow: /ancien/
 
 Sitemap: https://geba-app.pages.dev/sitemap.xml
