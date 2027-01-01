@@ -2,9 +2,11 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://geba-app.pages.dev/</loc>
+    <lastmod>2027-01-01</lastmod>
     <changefreq>weekly</changefreq>
   </url>
   <url>
     <loc>https://geba-app.pages.dev/apropos.html</loc>
+    <lastmod>2027-01-01</lastmod>
   </url>
 </urlset>
